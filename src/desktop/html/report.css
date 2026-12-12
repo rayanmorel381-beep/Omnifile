@@ -1,0 +1,103 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0 auto;
+    padding: 2em;
+    max-width: 1800px;
+    font-family: system-ui, sans-serif;
+    background: #0d1117;
+    color: #c9d1d9;
+}
+
+.omni-root details {
+    margin: 1em 0;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+}
+
+.omni-root summary {
+    padding: .65em 1em;
+    color: #79c0ff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.omni-root details[open] > summary {
+    border-bottom: 1px solid #21262d;
+}
+
+.omni-root details > div {
+    padding: 0 1em;
+    overflow-x: auto;
+}
+
+.omni-root table {
+    width: 100%;
+    margin: 1em 0;
+    border-collapse: collapse;
+}
+
+.omni-root th,
+.omni-root td {
+    padding: 6px 10px;
+    border: 1px solid #30363d;
+    text-align: left;
+    vertical-align: top;
+    font-size: .85em;
+}
+
+.omni-root th {
+    background: #161b22;
+    color: #58a6ff;
+}
+
+.omni-root tbody > tr:nth-child(even) {
+    background: #161b22;
+}
+
+.omni-root pre {
+    padding: 1em;
+    border-radius: 6px;
+    background: #161b22;
+    overflow-x: auto;
+}
+
+.omni-root code {
+    font-family: ui-monospace, monospace;
+}
+
+.omni-root a {
+    color: #58a6ff;
+}
+
+.omni-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5em;
+    margin-bottom: 1em;
+}
+
+.omni-controls button {
+    padding: .6em 1.2em;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    background: #161b22;
+    color: #c9d1d9;
+    font: inherit;
+    cursor: pointer;
+}
+
+.omni-controls button:hover,
+.omni-controls button:focus-visible,
+.omni-root summary:focus-visible {
+    outline: 2px solid #58a6ff;
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 1em;
+    }
+}

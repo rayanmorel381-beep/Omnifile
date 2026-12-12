@@ -1,0 +1,13 @@
+/target/
+
+# Editor and OS noise
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local logs and temporary files
+*.log
+*.tmp
+*.temp

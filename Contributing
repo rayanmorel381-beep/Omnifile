@@ -1,0 +1,75 @@
+# Contributing
+
+## Rules
+
+- **Zero dependencies** — no external crates allowed.
+- **No comments in code** — no `//`, `///`, `/* */`. The code must be self-explanatory.
+- **`mod.rs` is for declarations only** — module declarations and re-exports. No business logic.
+- **Never delete pre-existing code** to suppress warnings. Wire it instead. Exception: empty stubs left over from refactoring.
+- **No `#[allow(dead_code)]`**, no `let _` to silence warnings, no `cargo clippy --fix`.
+- **`pub(crate)` by default** in `lib.rs`. Public exports go through `core/mod.rs`.
+
+## Architecture
+
+Every format follows the same structure:
+
+```
+src/{format}/
+├── error.rs     ErrorKind enum + Error struct + line_column()
+├── lexer.rs     Cursor / LineCursor for input scanning
+├── parser.rs    Parser struct with Limits + builder pattern + parse() / validate()
+├── value.rs     Value enum (zero-copy) with accessor methods
+├── writer.rs    Node enum + write function
+├── lints.rs     touch_for_lints() exercising all public API
+└── mod.rs       Module declarations + re-exports
+```
+
+Bridge modules live in `src/core/{format}/`:
+
+```
+src/core/{format}/
+├── omni.rs      parse_omni(), validate_omni(), write_omni()
+├── parse.rs     Delegates to omni::parse_omni()
+├── write.rs     Delegates to omni::write_omni()
+└── mod.rs       Module declarations
+```
+
+## Adding a new format
+
+1. Create `src/{format}/` with `error.rs`, `lexer.rs`, `parser.rs`, `value.rs`, `writer.rs`, `lints.rs`, `mod.rs`
+2. Create `src/core/{format}/` with `omni.rs`, `parse.rs`, `write.rs`, `mod.rs`
+3. Add the format variant to `Format` enum in `src/core/api.rs`
+4. Wire all `match` arms in `api.rs` (parse, validate, render, convert, describe, strict_validate, etc.)
+5. Declare the module in `src/lib.rs` and re-export in `src/core/mod.rs`
+6. Add tests in `tests/`
+7. Add documentation in `docs/{format}/` (one `.md` per source file)
+
+## Testing
+
+```sh
+cargo test
+```
+
+All tests must pass with zero warnings before any commit.
+
+## Documentation
+
+Documentation lives in `docs/{format}/` with one `.md` file per source file:
+
+- `error.md` — error types and variants
+- `lexer.md` — cursor / scanner API
+- `parser.md` — parser struct, limits, public functions
+- `value.md` — value enum and accessors
+- `writer.md` — node enum and write function
+- Format-specific: `entity.md`, `number.md`, `string.md`, `scalar.md`, `inline.md`
+
+All documentation is written in English.
+
+## Code style
+
+- Rust edition 2024
+- Builder pattern for parser configuration
+- `const fn` wherever possible
+- Configurable limits with safe defaults to prevent abuse
+- Zero-copy value types borrowing from input
+- Errors carry byte offsets with `line_column()` conversion

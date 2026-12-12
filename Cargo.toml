@@ -1,0 +1,166 @@
+[package]
+name = "omnifile"
+version = "0.0.1"
+edition = "2024"
+description = "Zero-dependency parsers for CSV, HTML, INI, JSON, Markdown, TOML, XML and YAML"
+readme = "ReadMe.md"
+include = [
+    "*.md",
+    "docs/**/*.md",
+    "License",
+]
+license = "MIT"
+documentation = "https://docs.rs/omnifile"
+homepage = "https://github.com/rayanmorel381-beep/Omnifile"
+repository = "https://github.com/rayanmorel381-beep/Omnifile"
+keywords = ["parser", "json", "xml", "yaml", "toml"]
+categories = ["parser-implementations", "encoding", "text-processing"]
+
+[package.metadata]
+comingsoon = "ComingSoon.md"
+
+[lib]
+name = "omnifile"
+path = "src/lib.rs"
+
+[[bin]]
+name = "omnifile"
+path = "src/main.rs"
+
+[features]
+default = ["desktop"]
+full = ["cad", "desktop", "media", "mesh", "mao"]
+
+# CAD / CAO
+cad = [
+    "brep",
+    "dxf",
+    "iges",
+    "parasolid",
+    "step",
+]
+brep = []
+dxf = []
+iges = []
+parasolid = []
+step = []
+
+# Desktop
+desktop = [
+    "csv",
+    "docx",
+    "html",
+    "ini",
+    "json",
+    "markdown",
+    "ods",
+    "odt",
+    "pdf",
+    "pdml",
+    "toml",
+    "tsv",
+    "txt",
+    "xlsx",
+    "xml",
+    "yaml",
+    "zip",
+]
+csv = []
+docx = ["xml", "zip"]
+html = []
+ini = []
+json = []
+markdown = []
+ods = ["xml", "zip"]
+odt = ["xml", "zip"]
+pdf = []
+pdml = []
+toml = []
+tsv = []
+txt = []
+xlsx = ["xml", "zip"]
+xml = []
+yaml = []
+zip = []
+
+# Media
+media = [
+    "aac",
+    "aiff",
+    "flac",
+    "jpeg",
+    "m4a",
+    "mkv",
+    "mov",
+    "mp3",
+    "mp4",
+    "ogg",
+    "opus",
+    "png",
+    "svg",
+    "tiff",
+    "wav",
+    "webm",
+    "webp",
+]
+aac = []
+aiff = []
+flac = []
+jpeg = []
+m4a = []
+mkv = []
+mov = []
+mp3 = []
+mp4 = []
+ogg = []
+opus = []
+png = []
+svg = []
+tiff = []
+wav = []
+webm = []
+webp = []
+
+# Mesh
+mesh = [
+    "fbx",
+    "glb",
+    "gltf",
+    "obj",
+    "ply",
+    "stl",
+    "three_mf",
+]
+fbx = []
+glb = []
+gltf = []
+obj = []
+ply = []
+stl = []
+three_mf = ["zip"]
+
+# Music production / MAO
+mao = [
+    "ableton",
+    "cubase",
+    "flstudio",
+    "logic",
+    "midi",
+    "musicxml",
+    "preset",
+    "project",
+    "reaper",
+    "sample",
+    "stems",
+]
+ableton = []
+cubase = []
+flstudio = []
+logic = []
+midi = []
+musicxml = []
+preset = []
+project = []
+reaper = []
+sample = []
+stems = []
