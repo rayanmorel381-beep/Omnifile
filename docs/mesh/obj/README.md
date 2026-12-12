@@ -1,0 +1,7 @@
+# OBJ
+
+The `obj` Cargo feature is included in `mesh`. It exposes a placeholder
+[module](../../../src/mesh/obj/mod.rs): both reading and writing return
+`ExchangeError::Unsupported`. The shared API and CLI recognize the format but cannot convert it yet.
+
+See [Cargo features](../../FEATURES.md) for profile details.

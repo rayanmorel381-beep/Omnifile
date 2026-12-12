@@ -1,0 +1,87 @@
+name: Omnifile CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix="$(jq -ce '
+            .include as $entries |
+            if ($entries | length) != ($entries | map(.target) | unique | length)
+            then error("duplicate Rust target")
+            else .
+            end
+          ' .github/targets.json)"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  compile:
+    name: Compile ${{ matrix.target }}
+    needs: inventory
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      TOOLCHAIN: ${{ matrix.toolchain }}
+      SOURCE_STD: ${{ matrix.source_std }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust and target
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_STD" == "true" ]]; then
+            rustup toolchain install "$TOOLCHAIN" --profile minimal --component rust-src
+          else
+            rustup toolchain install "$TOOLCHAIN" --profile minimal --target "$TARGET"
+          fi
+      - name: Build library and check CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra=()
+          if [[ "$SOURCE_STD" == "true" ]]; then
+            extra+=(-Zbuild-std=std,panic_abort)
+          fi
+          cargo +"$TOOLCHAIN" build "${extra[@]}" --locked --all-features --lib --target "$TARGET"
+          cargo +"$TOOLCHAIN" check "${extra[@]}" --locked --all-features --bin omnifile --target "$TARGET"
+
+  native:
+    name: Native tests ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable build --locked --all-features --bins
+      - run: cargo +stable test --locked --all-features
