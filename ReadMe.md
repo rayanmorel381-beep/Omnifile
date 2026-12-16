@@ -4,7 +4,7 @@
 [![Documentation](https://docs.rs/omnifile/badge.svg)](https://docs.rs/omnifile)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./License)
 
-**Omnifile** is a **zero-dependency Rust library and CLI** for parsing, validating,
+**Omnifile** is a **Rust library and CLI** for parsing, validating,
 analyzing, normalizing, rendering, and converting **CSV, HTML, INI, JSON, Markdown,
 PDF, TOML, TXT, XML, and YAML**. PDML is available through its
 native parser and the shared conversion API. See [feature profiles](docs/FEATURES.md) for file recognition and codec coverage.
@@ -41,7 +41,7 @@ You use one import path to:
 - `render` it back out
 - `convert` it to another format
 
-No external dependencies. Builds on the Rust **2024** edition.
+The default desktop build has no third-party Rust dependencies. Optional source-code features use Tree-sitter grammars. Builds on the Rust **2024** edition.
 
 ---
 
@@ -89,7 +89,7 @@ cargo build --no-default-features --features desktop
 ~~~
 
 TXT is UTF-8 plain text, with native library and CLI support.
-The full profile adds CAD, mesh and media. WAV PCM and STL have native
+The full profile adds CAD, code, mesh, media and MAO features. See [source code](docs/code/README.md) for per-language features and source exchange. WAV PCM and STL have native
 readers and writers; FLAC and AIFF also have native audio readers and writers. Other registered
 formats may not have a codec yet. See
 [the feature matrix](docs/FEATURES.md) and [the browser runtime guide](docs/BROWSER_RUNTIME.md).
