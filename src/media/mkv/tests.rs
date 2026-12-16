@@ -103,10 +103,54 @@ fn reads_streaming_segment_header() {
 }
 
 #[test]
-#[ignore = "requires an external MKV fixture and a file destination"]
-fn external_fixture_roundtrip() {
-    let input = std::env::var_os("OMNIFILE_MKV_SOURCE").unwrap();
-    let output = std::env::var_os("OMNIFILE_MKV_DESTINATION").unwrap();
-    let model = parse_omni(&std::fs::read(input).unwrap()).unwrap();
-    std::fs::write(output, write_omni(&model).unwrap()).unwrap();
+fn roundtrips_pcm_across_two_clusters() {
+    use super::ebml::{EBML, INFO, SEGMENT, TRACKS};
+    let mut header = Vec::new();
+    element(0x4282, b"matroska", &mut header).unwrap();
+    let mut input = Vec::new();
+    element(EBML, &header, &mut input).unwrap();
+
+    let mut info = Vec::new();
+    put_uint(0x2ad7b1, 1_000_000, &mut info).unwrap();
+    element(0x4d80, b"Omnifile", &mut info).unwrap();
+    element(0x5741, b"Omnifile", &mut info).unwrap();
+    let mut segment = Vec::new();
+    element(INFO, &info, &mut segment).unwrap();
+
+    let mut audio = Vec::new();
+    element(0xb5, &8000f64.to_be_bytes(), &mut audio).unwrap();
+    put_uint(0x9f, 1, &mut audio).unwrap();
+    put_uint(0x6264, 16, &mut audio).unwrap();
+    let mut track = Vec::new();
+    put_uint(0xd7, 1, &mut track).unwrap();
+    put_uint(0x73c5, 1, &mut track).unwrap();
+    put_uint(0x83, 2, &mut track).unwrap();
+    element(0x86, b"A_PCM/INT/LIT", &mut track).unwrap();
+    element(0xe1, &audio, &mut track).unwrap();
+    let mut tracks = Vec::new();
+    element(0xae, &track, &mut tracks).unwrap();
+    element(TRACKS, &tracks, &mut segment).unwrap();
+
+    for (time, sample) in [(0, 1i16), (1, -2i16)] {
+        let mut cluster = Vec::new();
+        put_uint(0xe7, time, &mut cluster).unwrap();
+        let mut block = vec![0x81, 0, 0, 0x80];
+        block.extend(sample.to_le_bytes().repeat(8));
+        element(0xa3, &block, &mut cluster).unwrap();
+        element(CLUSTER, &cluster, &mut segment).unwrap();
+    }
+    element(SEGMENT, &segment, &mut input).unwrap();
+
+    let model = parse_omni(&input).unwrap();
+    let packets = get(model.as_map().unwrap(), "packets")
+        .unwrap()
+        .as_array()
+        .unwrap();
+    assert_eq!(packets.len(), 2);
+    for (index, hex) in ["0100", "feff"].iter().enumerate() {
+        let packet = packets[index].as_map().unwrap();
+        assert_eq!(get(packet, "timestamp_ticks"), Some(&Integer(index as i64)));
+        assert_eq!(get(packet, "payload_hex"), Some(&Text(hex.repeat(8))));
+    }
+    assert_eq!(parse_omni(&write_omni(&model).unwrap()).unwrap(), model);
 }

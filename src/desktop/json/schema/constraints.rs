@@ -37,14 +37,13 @@ pub(super) fn validate(schema: &Value, value: &Value) -> Result<(), String> {
     {
         return Err("number outside bounds".into());
     }
-    if let Some(text) = value.as_str() {
-        if below(schema, "minLength", text.chars().count())
+    if let Some(text) = value.as_str()
+        && (below(schema, "minLength", text.chars().count())
             || schema["pattern"]
                 .as_str()
-                .is_some_and(|p| !matches_pattern(p, text))
-        {
-            return Err("string constraint failed".into());
-        }
+                .is_some_and(|p| !matches_pattern(p, text)))
+    {
+        return Err("string constraint failed".into());
     }
     if let Some(items) = value.as_array() {
         if below(schema, "minItems", items.len())
@@ -87,10 +86,10 @@ pub(super) fn validate(schema: &Value, value: &Value) -> Result<(), String> {
         }
     }
     alternatives(schema, value)?;
-    if let (Some(condition), Some(rule)) = (schema.get("if"), schema.get("then")) {
-        if validate(condition, value).is_ok() {
-            validate(rule, value)?;
-        }
+    if let (Some(condition), Some(rule)) = (schema.get("if"), schema.get("then"))
+        && validate(condition, value).is_ok()
+    {
+        validate(rule, value)?;
     }
     Ok(())
 }

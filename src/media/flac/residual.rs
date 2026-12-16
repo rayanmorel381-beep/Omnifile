@@ -15,7 +15,7 @@ pub(super) fn residual(
     };
     let partitions = 1usize << bits.read(4)?;
     let per = count / partitions;
-    if count % partitions != 0 || per < order || per == 0 {
+    if !count.is_multiple_of(partitions) || per < order || per == 0 {
         return Err(bad("invalid residual partition size"));
     }
     for p in 0..partitions {

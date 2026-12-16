@@ -1,7 +1,3 @@
-//! Owned JSON documents with exact number spelling and source-member access.
-//!
-//! Use the borrowed parser for a quick validation pass and this layer when a
-//! value must outlive the input or retain the decimal spelling of a number.
 mod codec;
 mod collections;
 mod read;

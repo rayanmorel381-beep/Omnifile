@@ -33,7 +33,6 @@ fn bad_shape() -> ConvertError {
     ConvertError::structure("TSV: expected a rectangular table or an array of matching records")
 }
 
-/// Writes an OmniValue table or a nonempty array of uniform records as UTF-8 TSV.
 pub fn write_tsv(value: &OmniValue) -> Result<String, ConvertError> {
     let mut out = String::new();
     if let Some((headers, rows)) = value.as_table() {

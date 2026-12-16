@@ -1,17 +1,19 @@
-# M4A
+# M4A audio container
 
 Cargo feature: m4a. See [feature profiles](../../FEATURES.md).
 
-## What the code does
+## Native reader and writer
 
-Checks for `ftyp` at the first box and preserves the byte stream.
+Native unfragmented ISO BMFF audio-only files: recognized brands, validated sound tracks, sample tables, and byte offsets. The writer rebuilds the container and rebases chunk offsets while retaining compressed audio packets.
 
-## How to use it
+## Omni API and CLI
 
-The pass-through routines are crate-internal. The shared format registry recognizes the name, but there is no public codec or CLI conversion.
+Use api::parse_bytes(Format::M4a, bytes) for validation and an editable
+Omni value, then api::format_bytes(Format::M4a, &value) to emit a file.
+The CLI can export to JSON and rebuild the supported profile from that JSON.
 
-## Limits
+## Model and limits
 
-Does not inspect the brands, track tables or media payloads. There is no shared M4A conversion.
+Representation: container=m4a, boxes, tracks. Boxes are authoritative and tracks are derived. Supports M4A/M4B and common ISO BMFF audio brands, not movies renamed as M4A. Encrypted, fragmented and external-reference files are outside the shared profile; no AAC/ALAC signal decoder.
 
 [Source module](../../../src/media/m4a/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)

@@ -1,24 +1,18 @@
-//! Shared, format-neutral infrastructure powering the `omnifile::api` facade.
-//!
-//! This folder groups the `omni*` building blocks of the crate:
-//!
-//! - `value` — shared intermediate value representation
-//! - `errors` — unified, format-neutral error model
-//! - `parser` — parse / validate / analyze / convert routing
-//! - `writer` — format-neutral output sinks
-//! - `renderer` — rendering and inspection helpers for `OmniValue`
-//!
-//! These modules are crate-internal. Downstream code should depend on the
-//! curated public API re-exported from `omnifile::api`.
-
+#[cfg(omni_code)]
+pub(crate) mod ast;
 pub(crate) mod codec;
+pub(crate) mod converter;
 pub(crate) mod errors;
 mod format;
+#[cfg(omni_code)]
+pub(crate) mod lexer;
 #[cfg(feature = "pdf")]
 pub(crate) mod ocr;
 pub(crate) mod parser;
 pub(crate) mod reader;
 pub(crate) mod renderer;
+#[cfg(omni_code)]
+pub(crate) mod symbols;
 pub(crate) mod value;
 pub(crate) mod writer;
 
@@ -28,7 +22,8 @@ pub(crate) mod writer;
     feature = "pdf",
     feature = "png",
     feature = "webp",
-    feature = "zip"
+    feature = "zip",
+    feature = "tiff"
 ))]
 pub(crate) mod compression;
 #[cfg(any(
@@ -47,7 +42,15 @@ pub(crate) mod compression;
 ))]
 pub(crate) mod geometry;
 
-#[cfg(any(feature = "pdf", feature = "zip", feature = "png"))]
+#[cfg(any(
+    feature = "pdf",
+    feature = "zip",
+    feature = "png",
+    feature = "ogg",
+    feature = "tiff"
+))]
 pub(crate) mod checksum;
-#[cfg(any(feature = "png", feature = "jpeg", feature = "webp"))]
+#[cfg(any(feature = "png", feature = "jpeg", feature = "webp", feature = "tiff"))]
 pub(crate) mod raster;
+#[cfg(omni_code)]
+pub(crate) mod sitter;

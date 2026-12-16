@@ -176,7 +176,6 @@ footer span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-ba
 
 <main>
 
-<!-- CONVERT -->
 <div class="tab-panel active" id="tab-convert">
   <div class="card">
     <h2>Source file</h2>
@@ -226,7 +225,6 @@ footer span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-ba
     </label>
     <div id="convert-status" style="margin-top:12px;display:none"></div>
 
-    <!-- HTML builder -->
     <div class="builder-panel" id="builder-html">
       <div class="builder-title">🎨 HTML UI Builder</div>
       <div class="builder-layout">
@@ -408,7 +406,6 @@ footer span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-ba
       </div>
     </div>
 
-    <!-- XML builder -->
     <div class="builder-panel" id="builder-xml">
       <div class="builder-title">&#x1F527; XML Structure Builder</div>
       <div class="builder-grid">
@@ -473,7 +470,6 @@ footer span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-ba
   </div>
 </div>
 
-<!-- DOCS -->
 <div class="tab-panel" id="tab-docs">
   <div class="card">
     <h2>Supported formats</h2>
@@ -516,7 +512,6 @@ core/&lt;fmt&gt;/write.rs   &rarr; output bytes</pre>
   </div>
 </div>
 
-<!-- UTILS -->
 <div class="tab-panel" id="tab-utils">
   <div class="utils-grid">
 
@@ -672,8 +667,6 @@ if(dz){
   dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
   dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)setFile(f);});
 }
-// The browser resolves explicitly selected image files or optionally HTTPS links.
-// The Rust runtime receives only bounded JPEG bytes; it never fetches a URL.
 const omniPdfImages = {
   async prepare(input, headers) {
     const reveal = document.getElementById('pdf-remote-images').checked;
@@ -733,7 +726,6 @@ const omniPdfImages = {
     if (!remote || !url.startsWith('https://')) return null;
     let target=new URL(url);
     if(target.username||target.password)return null;
-    // docs.rs crate badges redirect to Shields; the intermediate redirect does not allow CORS.
     const docsBadge=target.origin==='https://docs.rs' && !target.search
       ? target.pathname.match(/^\/([A-Za-z0-9_-]+)\/badge\.svg$/) : null;
     if(docsBadge)target=new URL('https://img.shields.io/docsrs/'+docsBadge[1]+'/latest');
@@ -775,7 +767,6 @@ const omniPdfImages = {
   }
 };
 
-// The standalone HTML never claims to convert PDF without the native runtime.
 const omniPdf = {
   file: null,
   result: null,

@@ -6,7 +6,6 @@ use crate::core::omni::{
     geometry::{GeometryDocument, GeometryPart, Mesh, MeshTopology, Unit, Vertex},
 };
 
-/// Reads IGES records and extracts supported point (116) and line (110) entities.
 pub fn read(input: &[u8]) -> ExchangeResult<IgesDocument> {
     if input.len() > 32 * 1024 * 1024 {
         return Err(ExchangeError::Invalid("IGES exceeds 32 MiB"));

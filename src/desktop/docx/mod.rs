@@ -1,5 +1,3 @@
-//! Native reading and writing of DOCX main-story text, headings and tables.
-
 mod parser;
 mod reader;
 mod value;

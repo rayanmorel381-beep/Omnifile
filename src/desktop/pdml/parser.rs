@@ -1,29 +1,16 @@
-//! PDML (Packet Details Markup Language) parser implementation.
-//!
-//! Parses the XML export format produced by packet analyzers such as
-//! Wireshark (`tshark -T pdml`) into a structured [`PdmlDocument`] of
-//! packets, protos and fields. The byte-level scanning is delegated to the
-//! shared XML cursor.
-
-use super::error::{PdmlError, PdmlErrorKind};
 use super::value::{PdmlDocument, PdmlNode, PdmlPacket};
-use crate::desktop::xml::error::{XmlError, XmlErrorKind};
+use crate::core::omni::errors::{PdmlError, PdmlErrorKind};
+use crate::core::omni::errors::{XmlError, XmlErrorKind};
 use crate::desktop::xml::lexer::Cursor;
 
-/// Resource limits used to bound PDML parsing on large or untrusted input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PdmlLimits {
-    /// Maximum nesting depth allowed for packet element trees.
     pub max_depth: usize,
-    /// Maximum total number of nodes allowed in the document.
     pub max_node_count: usize,
-    /// Maximum number of attributes allowed on a single element.
     pub max_attribute_count: usize,
-    /// Maximum length allowed for a single attribute value.
     pub max_attribute_value_len: usize,
 }
 
-/// Conservative default limits for PDML parsing and validation.
 pub const DEFAULT_PDML_LIMITS: PdmlLimits = PdmlLimits {
     max_depth: 128,
     max_node_count: 16 * 1024 * 1024,
@@ -31,7 +18,6 @@ pub const DEFAULT_PDML_LIMITS: PdmlLimits = PdmlLimits {
     max_attribute_value_len: 16 * 1024 * 1024,
 };
 
-/// Stateful PDML parser configured through [`PdmlLimits`].
 pub struct PdmlParser<'a> {
     cursor: Cursor<'a>,
     limits: PdmlLimits,
@@ -39,7 +25,6 @@ pub struct PdmlParser<'a> {
 }
 
 impl<'a> PdmlParser<'a> {
-    /// Creates a parser with [`DEFAULT_PDML_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -48,25 +33,21 @@ impl<'a> PdmlParser<'a> {
         }
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: PdmlLimits) -> Self {
         self.limits = limits;
         self
     }
 
-    /// Overrides only the maximum element nesting depth.
     pub const fn max_depth(mut self, max_depth: usize) -> Self {
         self.limits.max_depth = max_depth;
         self
     }
 
-    /// Overrides only the maximum number of parsed nodes.
     pub const fn max_node_count(mut self, max_node_count: usize) -> Self {
         self.limits.max_node_count = max_node_count;
         self
     }
 
-    /// Parses the PDML document into a structured [`PdmlDocument`].
     pub fn parse(mut self) -> Result<PdmlDocument<'a>, PdmlError> {
         self.skip_preamble()?;
         let document = self.parse_document()?;
@@ -74,7 +55,6 @@ impl<'a> PdmlParser<'a> {
         Ok(document)
     }
 
-    /// Validates PDML structure without retaining the parsed tree.
     pub fn validate(self) -> Result<(), PdmlError> {
         self.parse().map(|_| ())
     }
@@ -462,14 +442,42 @@ fn from_xml(error: XmlError) -> PdmlError {
     PdmlError::new(kind, error.offset)
 }
 
-/// Parses PDML input using [`DEFAULT_PDML_LIMITS`].
 pub fn parse_pdml(bytes: &[u8]) -> Result<PdmlDocument<'_>, PdmlError> {
     PdmlParser::new(bytes).parse()
 }
 
-/// Performs fast PDML validation without keeping the parsed node tree.
 pub fn validate_pdml(bytes: &[u8]) -> Result<(), PdmlError> {
     PdmlParser::new(bytes).validate()
+}
+
+use crate::api::{ConvertError, Format, OmniValue};
+use crate::core::omni::errors::parse_error_with_context;
+
+pub(crate) fn validate(input: &[u8]) -> Result<(), ConvertError> {
+    validate_pdml(input).map_err(|error| {
+        parse_error_with_context(
+            Format::Pdml,
+            input,
+            error.offset,
+            format!("{:?}", error.kind),
+        )
+    })
+}
+
+pub(crate) fn parse(input: &[u8]) -> Result<OmniValue, ConvertError> {
+    validate(input)?;
+    crate::core::omni::parser::parse_bytes(Format::Xml, input)
+}
+
+pub(crate) fn describe(input: &[u8]) -> Result<Vec<String>, ConvertError> {
+    validate(input)?;
+    Ok(vec![Format::Pdml.as_str().to_owned()])
+}
+
+pub(crate) fn write(value: &OmniValue) -> Result<String, ConvertError> {
+    let output = crate::core::omni::parser::render(Format::Xml, value)?;
+    validate(output.as_bytes())?;
+    Ok(output)
 }
 
 #[cfg(test)]
@@ -632,34 +640,4 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.kind, PdmlErrorKind::MaxAttributeValueLengthExceeded);
     }
-}
-
-use crate::api::{ConvertError, Format, OmniValue};
-use crate::core::omni::parser::parse_error_with_context;
-
-pub(crate) fn validate(input: &[u8]) -> Result<(), ConvertError> {
-    validate_pdml(input).map_err(|error| {
-        parse_error_with_context(
-            Format::Pdml,
-            input,
-            error.offset,
-            format!("{:?}", error.kind),
-        )
-    })
-}
-
-pub(crate) fn parse(input: &[u8]) -> Result<OmniValue, ConvertError> {
-    validate(input)?;
-    crate::core::omni::parser::parse_bytes(Format::Xml, input)
-}
-
-pub(crate) fn describe(input: &[u8]) -> Result<Vec<String>, ConvertError> {
-    validate(input)?;
-    Ok(vec![Format::Pdml.as_str().to_owned()])
-}
-
-pub(crate) fn write(value: &OmniValue) -> Result<String, ConvertError> {
-    let output = crate::core::omni::parser::render(Format::Xml, value)?;
-    validate(output.as_bytes())?;
-    Ok(output)
 }

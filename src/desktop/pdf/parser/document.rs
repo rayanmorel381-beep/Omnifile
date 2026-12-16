@@ -1,23 +1,17 @@
-//! Lightweight PDF parser implementation and document-shape checks.
-
-use super::super::error::{PdfError, PdfErrorKind};
 use super::super::value::PdfValue;
 use super::lexer::Cursor;
 use super::{objects::Objects, pages, xref};
+use crate::core::omni::errors::{PdfError, PdfErrorKind};
 
-/// Resource limits used to bound lightweight PDF inspection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PdfLimits {
-    /// Maximum number of PDF objects the lightweight parser will inspect.
     pub max_objects: usize,
 }
 
-/// Conservative default limits for PDF parsing and validation.
 pub const DEFAULT_PDF_LIMITS: PdfLimits = PdfLimits {
     max_objects: 100_000,
 };
 
-/// Lightweight PDF parser configured through [`PdfLimits`].
 pub struct PdfParser<'a> {
     cursor: Cursor<'a>,
     limits: PdfLimits,
@@ -29,7 +23,6 @@ pub(in crate::desktop::pdf) struct Document<'a> {
 }
 
 impl<'a> PdfParser<'a> {
-    /// Creates a parser with [`DEFAULT_PDF_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -37,13 +30,11 @@ impl<'a> PdfParser<'a> {
         }
     }
 
-    /// Replaces the active PDF inspection limits.
     pub const fn limits(mut self, limits: PdfLimits) -> Self {
         self.limits = limits;
         self
     }
 
-    /// Reads the header version and counts active pages in page-tree order.
     pub fn parse(mut self) -> Result<PdfValue, PdfError> {
         let Document { version, objects } = self.document()?;
         let page_count = pages::visit(&objects, false, |_, _, _| Some(()))
@@ -54,7 +45,6 @@ impl<'a> PdfParser<'a> {
         })
     }
 
-    /// Checks the PDF cross-references and active page tree without extracting text.
     pub fn validate(self) -> Result<(), PdfError> {
         self.parse().map(|_| ())
     }
@@ -108,28 +98,23 @@ impl<'a> PdfParser<'a> {
     }
 }
 
-/// Parses PDF bytes using [`DEFAULT_PDF_LIMITS`].
 pub fn parse_pdf(bytes: &[u8]) -> Result<PdfValue, PdfError> {
     PdfParser::new(bytes).parse()
 }
 
-/// Performs fast PDF validation without returning document metadata.
 pub fn validate_pdf(bytes: &[u8]) -> Result<(), PdfError> {
     PdfParser::new(bytes).validate()
 }
 
-/// Reads and validates a PDF file from disk.
 pub fn validate_pdf_file(path: &std::path::Path) -> Result<(), PdfError> {
     let bytes = std::fs::read(path).map_err(|_| PdfError::new(PdfErrorKind::IoError, 0))?;
     validate_pdf(&bytes)
 }
 
-/// Checks the active page tree and its cross-reference chain.
 pub fn strict_validate_pdf(bytes: &[u8]) -> Result<(), PdfError> {
     validate_pdf(bytes)
 }
 
-/// Extracts descriptive tags such as version and page-count hints from PDF text.
 pub fn pdf_describe_tags(input: &str) -> Vec<String> {
     parse_pdf(input.as_bytes()).map_or_else(|_| vec!["document".to_owned()], describe_tags)
 }

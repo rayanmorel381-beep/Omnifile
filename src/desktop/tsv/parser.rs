@@ -40,14 +40,12 @@ pub(crate) fn scan(input: &[u8], mut visit: impl FnMut(&str, bool)) -> Result<()
     Ok(())
 }
 
-/// Validates a UTF-8 TSV with a header and rectangular rows.
 pub fn validate_tsv(input: &[u8]) -> Result<(), ConvertError> {
     scan(input, |_, _| ())
 }
 
 use crate::core::omni::value::OmniValue;
 
-/// Parses tab-separated text with unquoted cells and a header.
 pub fn parse_tsv(input: &[u8]) -> Result<OmniValue, ConvertError> {
     let (mut headers, mut rows) = (Vec::new(), Vec::new());
     crate::desktop::tsv::parser::scan(input, |line, is_header| {

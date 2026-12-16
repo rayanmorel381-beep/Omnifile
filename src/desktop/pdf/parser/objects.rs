@@ -16,11 +16,16 @@ pub(in crate::desktop::pdf) struct Object<'a> {
     stream: Option<&'a [u8]>,
 }
 
+struct PackedObject<'a> {
+    number: usize,
+    value: Rc<Object<'a>>,
+}
+
 pub(in crate::desktop::pdf) struct Objects<'a> {
     input: &'a [u8],
     pub(in crate::desktop::pdf) index: Index,
     packed_bytes: Cell<usize>,
-    packed: RefCell<HashMap<Ref, Vec<(usize, Rc<Object<'a>>)>>>,
+    packed: RefCell<HashMap<Ref, Vec<PackedObject<'a>>>>,
     cache: RefCell<HashMap<Ref, Rc<Object<'a>>>>,
 }
 
@@ -79,11 +84,11 @@ impl<'a> Objects<'a> {
                     self.packed.borrow_mut().insert(container, values);
                 }
                 let packed = self.packed.borrow();
-                let (number, value) = packed.get(&container)?.get(position)?;
-                if *number != reference.0 {
+                let object = packed.get(&container)?.get(position)?;
+                if object.number != reference.0 {
                     return None;
                 }
-                value.clone()
+                object.value.clone()
             }
             _ => return None,
         };
@@ -138,7 +143,7 @@ fn unpack<'a>(
     stream: &Object<'a>,
     max: usize,
     remaining: &Cell<usize>,
-) -> Option<Vec<(usize, Rc<Object<'a>>)>> {
+) -> Option<Vec<PackedObject<'a>>> {
     if stream.value.get(b"Type")?.name()? != b"ObjStm" {
         return None;
     }
@@ -175,13 +180,13 @@ fn unpack<'a>(
             if !cursor.is_eof() {
                 return None;
             }
-            Some((
-                id,
-                Rc::new(Object {
+            Some(PackedObject {
+                number: id,
+                value: Rc::new(Object {
                     value,
                     stream: None,
                 }),
-            ))
+            })
         })
         .collect()
 }

@@ -1,8 +1,8 @@
-use super::error::invalid;
 use super::value::{
     Atom, Body, MAX_BOXES, MAX_DEPTH, MAX_ENTRIES, MAX_INPUT, Offset, container, unsupported,
 };
 use crate::api::{ConvertError, OmniValue as V};
+use crate::core::omni::errors::invalid_mp4 as invalid;
 
 pub(super) fn encode(atom: &Atom) -> V {
     let kind = V::String(hex(&atom.kind));
@@ -81,11 +81,11 @@ fn sequence(
 
 pub(super) fn field<'a>(value: &'a V, key: &str) -> Result<&'a V, ConvertError> {
     if let V::Map(fields) = value {
-        let mut fields = fields.iter().filter(|(k, _)| k == key);
-        if let Some((_, item)) = fields.next() {
-            if fields.next().is_none() {
-                return Ok(item);
-            }
+        let mut matches = fields.iter().filter(|entry| entry.0 == key);
+        if let Some(entry) = matches.next()
+            && matches.next().is_none()
+        {
+            return Ok(&entry.1);
         }
     }
     Err(invalid("missing or duplicate MP4 interchange field"))

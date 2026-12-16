@@ -60,3 +60,6 @@ let values = IniParser::new(bytes)
 | `validate_ini(bytes)` | Fast validation |
 | `validate_ini_file(path)` | Validate from a file |
 | `strict_validate_ini(bytes)` | Detect duplicate sections and duplicate keys within the same section |
+
+Native parsing, validation and Omni conversion share one line scan.
+Strict validation reports duplicate sections and keys at the offending line.

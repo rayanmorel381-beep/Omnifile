@@ -17,3 +17,11 @@ not a round-trippable triangle or material description. The native API is
 `api::{parse_stl, write_stl_ascii, write_stl_binary}`.
 
 [Source](../../../src/mesh/stl/mod.rs) · [Codec tests](../../../tests/stl_codec.rs)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/stl_codec.rs).

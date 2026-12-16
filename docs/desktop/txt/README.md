@@ -33,3 +33,11 @@ Memory usage depends on the longest line. `validate_file` and
 
 Implementation: [reader](../../../src/desktop/txt/reader.rs),
 [parser](../../../src/desktop/txt/parser.rs) and [writer](../../../src/desktop/txt/writer.rs).
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Reader](reader.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/txt_stream.rs).

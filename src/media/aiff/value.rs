@@ -1,6 +1,5 @@
 use crate::api::ConvertError;
 
-/// Borrowed, signed, big-endian integer PCM in interleaved channel order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Aiff<'a> {
     pub channels: u16,
@@ -20,7 +19,7 @@ impl Aiff<'_> {
             ));
         }
         let block = usize::from(self.channels) * usize::from(self.bits_per_sample / 8);
-        if self.pcm.len() % block != 0 {
+        if !self.pcm.len().is_multiple_of(block) {
             return Err(bad("incomplete sample frame"));
         }
         u32::try_from(self.pcm.len() / block).map_err(|_| bad("too many sample frames"))

@@ -33,17 +33,16 @@ pub fn from_reader<R: Read, T: Decode>(input: R) -> Result<T, Error> {
     from_slice(&bytes)
 }
 
-/// Borrows the exact source bytes of a top-level object member.
 pub fn raw_member<'a>(input: &'a [u8], key: &str) -> Result<&'a [u8], Error> {
     validate(input, DEFAULT_LIMITS)?;
-    let mut cursor = Cursor::new(input);
-    cursor.skip_ws();
     let mut range = None;
-    object(&mut cursor, |name, start, end| {
-        if name == key {
-            range = Some(start..end);
-        }
-    })?;
+    JsonParser::new(input)
+        .scan_members(&mut |name, span| {
+            if name == key {
+                range = Some(span);
+            }
+        })
+        .map_err(|error| invalid(format!("{error:?}")))?;
     range
         .map(|span| &input[span])
         .ok_or_else(|| invalid("missing JSON member"))
@@ -64,7 +63,7 @@ fn validate(bytes: &[u8], limits: JsonLimits) -> Result<(), Error> {
 
 fn quoted(cursor: &mut Cursor<'_>) -> Result<String, Error> {
     let start = cursor.position();
-    let raw = parse_string(cursor)
+    let raw = parse_string(cursor, true)
         .map_err(|error| invalid(format!("{error:?}")))?
         .raw;
     if !raw.contains('\\') {

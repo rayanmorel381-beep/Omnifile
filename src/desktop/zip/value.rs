@@ -1,4 +1,4 @@
-use super::error::ZipError;
+use crate::core::omni::errors::ZipError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {

@@ -1,6 +1,3 @@
-//! XML serialization helpers and writer-side node definitions.
-
-/// Writer-side XML node representation used by the serializer.
 pub enum XmlNode<'a> {
     Element {
         tag: &'a str,
@@ -21,7 +18,6 @@ pub enum XmlNode<'a> {
     Raw(&'a str),
 }
 
-/// Serializes XML writer nodes into an XML document or fragment.
 pub fn write_xml(nodes: &[XmlNode], declaration: bool) -> String {
     let mut out = String::new();
     if declaration {
@@ -118,18 +114,6 @@ fn escape_attr(out: &mut String, s: &str) {
     }
 }
 
-/// Renders a small XML sample containing a comment, CDATA section, processing instruction, and raw text node.
-///
-/// # Examples
-///
-/// ```rust
-/// use omnifile::api::render_xml_special;
-///
-/// let xml = render_xml_special("note", "raw <x>", "xml-stylesheet", "href=\"style.xsl\"", "hello");
-/// assert!(xml.contains("note"));
-/// assert!(xml.contains("<![CDATA["));
-/// assert!(xml.contains("xml-stylesheet"));
-/// ```
 pub fn render_xml_special(
     comment: &str,
     cdata: &str,

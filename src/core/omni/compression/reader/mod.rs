@@ -1,7 +1,4 @@
-//! Compressed-stream inspection and prefix-table reading.
-
-/// Walks DEFLATE blocks and exposes ZIP inspection without materializing bytes.
-#[cfg(any(feature = "pdf", feature = "png", feature = "zip"))]
+#[cfg(any(feature = "pdf", feature = "png", feature = "zip", feature = "tiff"))]
 pub(crate) mod deflate {
     pub(in crate::core::omni::compression) const LENGTH_BASE: [usize; 29] = [
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
@@ -83,7 +80,6 @@ pub(crate) mod deflate {
         Some((litlen, dist))
     }
 
-    /// Structural information obtained without reconstructing the payload.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
     pub struct DeflateInfo {
         pub compressed_bytes: usize,
@@ -104,7 +100,6 @@ pub(crate) mod deflate {
         scan(input, max_bytes, |_| ())
     }
 
-    /// Walks block headers and symbols. Only the consumer decides whether to materialize bytes.
     pub(in crate::core::omni::compression) fn scan<'a>(
         input: &'a [u8],
         max_bytes: usize,
@@ -237,7 +232,6 @@ pub(crate) mod deflate {
         }
     }
 
-    /// A canonical table: symbols are ordered by code length, then symbol number.
     struct DeflateHuffman {
         counts: [u16; 16],
         symbols: Vec<usize>,
@@ -295,10 +289,8 @@ pub(crate) mod deflate {
     }
 }
 
-/// Canonical prefix ranges shared by baseline JPEG and lossless WebP.
 #[cfg(any(feature = "jpeg", feature = "webp"))]
 pub(crate) mod huffman {
-    /// Canonical prefix ranges indexed by code length (slot zero is unused).
     pub(crate) struct Ranges {
         pub(crate) first: [u32; 17],
         pub(crate) offset: [usize; 17],
@@ -332,10 +324,10 @@ pub(crate) mod huffman {
             let mut code = 0;
             for depth in 1..=max_depth {
                 code = (code << 1) | next_bit()?;
-                if let Some(local) = code.checked_sub(self.first[depth]) {
-                    if local < u32::from(self.count[depth]) {
-                        return Ok(self.offset[depth] + local as usize);
-                    }
+                if let Some(local) = code.checked_sub(self.first[depth])
+                    && local < u32::from(self.count[depth])
+                {
+                    return Ok(self.offset[depth] + local as usize);
                 }
             }
             Err(missing)

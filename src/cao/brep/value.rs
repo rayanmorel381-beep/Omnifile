@@ -1,4 +1,3 @@
-/// Opaque bytes of a BREP container, not a decoded mesh.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BrepDocument {
     pub(super) bytes: Vec<u8>,

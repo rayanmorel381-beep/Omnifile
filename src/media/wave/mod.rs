@@ -1,6 +1,6 @@
+pub(crate) mod codec;
 mod parser;
 mod value;
-pub(crate) mod wave;
 mod writer;
 
 pub use parser::parse_wav;

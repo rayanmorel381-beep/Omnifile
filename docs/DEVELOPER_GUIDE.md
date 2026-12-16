@@ -57,7 +57,7 @@ This is the shared engine behind the facade.
 
 - `parser.rs` — routes requests by `Format`
 - `value.rs` — shared in-memory value model
-- `errror.rs` — shared error type and context
+- `errors.rs` — shared errors, including native format diagnostics
 - `writter.rs` — rendering and inspection helpers
 
 ### `src/<family>/<format>/`
@@ -69,7 +69,6 @@ Most of them follow the same pattern:
 - `lexer.rs` — low-level scanning primitives
 - `value.rs` — native parsed value representation
 - `writer.rs` — serialization
-- `error.rs` — diagnostics
 - optional helper modules for tricky subproblems
 
 This consistent layout is one of the easiest ways to understand the workspace.
@@ -128,7 +127,6 @@ Examples already covered by tests include:
 Start with:
 
 - `src/core/omni/errors.rs`
-- the format's `error.rs`
 - the relevant parser function in `parser.rs`
 
 ### Wrong conversion output
@@ -156,7 +154,7 @@ If you ever want to extend the crate with another format, follow the existing pa
 ### Minimum pieces to add
 
 1. a new `src/<family>/<format>/` folder
-2. `error.rs`
+2. Reuse an existing error type or declare native diagnostics in `src/core/omni/errors.rs`.
 3. `value.rs`
 4. `parser.rs`
 5. `writer.rs`

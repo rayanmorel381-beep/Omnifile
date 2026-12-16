@@ -13,7 +13,6 @@ fn dword(input: &[u8]) -> u32 {
     u32::from_le_bytes([input[0], input[1], input[2], input[3]])
 }
 
-/// Reads ordinary RIFF/WAVE integer PCM, ignoring ancillary chunks.
 pub fn parse_wav(input: &[u8]) -> Result<Wave<'_>, ConvertError> {
     if input.len() < 12 || &input[..4] != b"RIFF" || &input[8..12] != b"WAVE" {
         return Err(bad("expected little-endian RIFF/WAVE"));

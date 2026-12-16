@@ -1,5 +1,3 @@
-//! Native IGES container interface.
-
 mod parser;
 mod value;
 mod writer;

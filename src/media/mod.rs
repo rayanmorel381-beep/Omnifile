@@ -8,13 +8,13 @@ pub mod flac;
 pub(crate) mod jpeg;
 #[cfg(feature = "m4a")]
 pub(crate) mod m4a;
-#[cfg(feature = "mkv")]
+#[cfg(any(test, feature = "mkv"))]
 pub(crate) mod mkv;
 #[cfg(feature = "mov")]
 pub(crate) mod mov;
 #[cfg(feature = "mp3")]
 pub mod mp3;
-#[cfg(feature = "mp4")]
+#[cfg(any(test, feature = "mp4"))]
 pub mod mp4;
 #[cfg(feature = "ogg")]
 pub(crate) mod ogg;
@@ -32,3 +32,6 @@ pub mod wave;
 pub(crate) mod webm;
 #[cfg(feature = "webp")]
 pub(crate) mod webp;
+
+#[cfg(any(feature = "aac", feature = "ogg"))]
+mod packet_data;

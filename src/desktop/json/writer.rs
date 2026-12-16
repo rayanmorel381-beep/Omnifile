@@ -1,18 +1,15 @@
-//! JSON writer helpers and serializer-side node definitions.
-
 use super::document::{self, Encode, Value};
 
-/// Writer-side JSON node representation used by the serializer.
 pub enum JsonNode<'a> {
     Null,
     Bool(bool),
+    Integer(i64),
     Number(f64),
     String(&'a str),
     Array(Vec<JsonNode<'a>>),
     Object(Vec<(&'a str, JsonNode<'a>)>),
 }
 
-/// Serializes a JSON writer node into canonical JSON text.
 pub fn write_json(node: &JsonNode) -> String {
     let mut out = String::new();
     write_node(&mut out, node);
@@ -23,9 +20,10 @@ fn write_node(out: &mut String, node: &JsonNode) {
     match node {
         JsonNode::Null => out.push_str("null"),
         JsonNode::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        JsonNode::Integer(n) => out.push_str(&n.to_string()),
         JsonNode::Number(n) => {
             if n.is_finite() {
-                out.push_str(&format!("{n}"));
+                out.push_str(&format!("{n:?}"));
             } else {
                 out.push_str("null");
             }
@@ -80,14 +78,12 @@ pub(super) fn write_string_body(out: &mut String, s: &str) {
     }
 }
 
-/// A borrowed field value for the structured JSON writer.
 pub enum JsonVal<'a> {
     Str(&'a str),
     Num(f64),
     Int(i64),
     Bool(bool),
     Null,
-    /// An already serialized JSON value. Invalid fragments are written as null.
     Raw(&'a str),
 }
 
@@ -99,7 +95,6 @@ pub fn write_json_object(fields: &[(&str, JsonVal<'_>)]) -> String {
     Value::Object(fields).to_string()
 }
 
-/// Emits fields in caller order, one field per line.
 pub fn write_json_object_pretty(fields: &[(&str, JsonVal<'_>)]) -> String {
     use std::fmt::Write;
     let mut out = String::from("{\n");
@@ -142,7 +137,6 @@ impl Encode for JsonVal<'_> {
     }
 }
 
-/// Appends a string escaped for use between JSON quotes.
 pub fn push_json_escaped(out: &mut String, text: &str) {
     write_string_body(out, text);
 }
@@ -159,13 +153,22 @@ pub(crate) fn write_json_omni(value: &OmniValue) -> Result<String, ConvertError>
     Ok(out)
 }
 
+pub fn write_jsonl(values: &[OmniValue]) -> Result<Vec<u8>, ConvertError> {
+    let mut output = Vec::new();
+    for value in values {
+        output.extend_from_slice(write_json_omni(value)?.as_bytes());
+        output.push(b'\n');
+    }
+    Ok(output)
+}
+
 fn omni_to_json(value: &OmniValue) -> crate::desktop::json::writer::JsonNode<'_> {
     use crate::desktop::json::writer::JsonNode;
 
     match value {
         OmniValue::Null => JsonNode::Null,
         OmniValue::Bool(boolean) => JsonNode::Bool(*boolean),
-        OmniValue::Integer(integer) => JsonNode::Number(*integer as f64),
+        OmniValue::Integer(integer) => JsonNode::Integer(*integer),
         OmniValue::Float(float) => JsonNode::Number(*float),
         OmniValue::String(text) => JsonNode::String(text),
         OmniValue::Array(items) => JsonNode::Array(items.iter().map(omni_to_json).collect()),

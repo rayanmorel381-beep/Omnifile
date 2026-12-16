@@ -17,7 +17,6 @@ impl Rect {
     pub const LETTER: Self = Self([0.0, 0.0, 612.0, 792.0]);
 }
 
-/// PDF's affine mapping [a b c d e f], with translation in e/f.
 #[derive(Clone, Copy)]
 pub(crate) struct Matrix(pub [f64; 6]);
 

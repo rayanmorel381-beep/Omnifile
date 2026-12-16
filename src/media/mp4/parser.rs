@@ -1,17 +1,17 @@
-use super::error::invalid;
-use super::lexer::{Boxes, be32, be64, count};
+use super::lexer::{BoxView, Boxes, be32, be64, count};
 use super::value::{Atom, Body, MAX_BOXES, MAX_DEPTH, MAX_INPUT, Offset, container, unsupported};
 use crate::api::ConvertError;
+use crate::core::omni::errors::invalid_mp4 as invalid;
 use std::ops::Range;
 
-pub(super) fn read(input: &[u8]) -> Result<Vec<Atom>, ConvertError> {
+pub(super) fn read(input: &[u8]) -> Result<(Vec<Atom>, Vec<crate::api::OmniValue>), ConvertError> {
     if input.len() > MAX_INPUT {
         return Err(invalid("input exceeds 64 MiB container limit"));
     }
     let mut boxes = Boxes::new(input);
     let mut media = Vec::new();
     let mut budget = MAX_BOXES;
-    while let Some((kind, start, data)) = boxes.next()? {
+    while let Some(BoxView { kind, start, data }) = boxes.next()? {
         if budget == 0 {
             return Err(invalid("too many top-level boxes"));
         }
@@ -22,8 +22,8 @@ pub(super) fn read(input: &[u8]) -> Result<Vec<Atom>, ConvertError> {
     }
     let mut budget = MAX_BOXES;
     let atoms = parse_sequence(input, &media, &mut budget, 0)?;
-    super::track::read(&atoms)?;
-    Ok(atoms)
+    let tracks = super::track::read(&atoms)?;
+    Ok((atoms, tracks))
 }
 
 fn parse_sequence(
@@ -37,7 +37,10 @@ fn parse_sequence(
     }
     let mut atoms = Vec::new();
     let mut boxes = Boxes::new(input);
-    while let Some((kind, _, bytes)) = boxes.next()? {
+    while let Some(BoxView {
+        kind, data: bytes, ..
+    }) = boxes.next()?
+    {
         *budget = budget
             .checked_sub(1)
             .ok_or_else(|| invalid("too many boxes"))?;

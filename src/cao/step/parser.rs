@@ -6,7 +6,6 @@ use crate::core::omni::{
     geometry::{GeometryDocument, GeometryPart, Mesh, MeshTopology, Unit, Vertex},
 };
 
-/// Reads STEP container bytes and the supported Cartesian points and straight edges.
 pub fn read(input: &[u8]) -> ExchangeResult<StepDocument> {
     if input.len() > 32 * 1024 * 1024 {
         return Err(ExchangeError::Invalid("STEP exceeds 32 MiB"));

@@ -1,5 +1,3 @@
-//! PDF serialization.
-
 mod content;
 mod serialize;
 mod symbols;

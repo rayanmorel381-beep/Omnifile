@@ -9,3 +9,12 @@ metadata bodies and optional CRC words are preserved, not certified.
 This is not an MP3-to-PCM decoder or a PCM-to-MP3 encoder. In particular, do not
 reorder frames to edit audio: frames can refer to an earlier bit reservoir.
 Free-format MP3 and unrecognized bytes are rejected.
+
+## Implementation modules
+
+- [Lexer](lexer.md)
+- [Parser](parser.md)
+- [Writer](writer.md)
+- [Omni exchange](interchange.md)
+
+[Related tests](../../../src/media/mp3/tests.rs).

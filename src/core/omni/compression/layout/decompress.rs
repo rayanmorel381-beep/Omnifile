@@ -1,7 +1,4 @@
-//! Decoding algorithms, with format-independent limits and predictors.
-
-/// Raw and zlib-wrapped DEFLATE decoding (ZIP, PNG, PDF).
-#[cfg(any(feature = "pdf", feature = "png", feature = "zip"))]
+#[cfg(any(feature = "pdf", feature = "png", feature = "zip", feature = "tiff"))]
 pub(crate) mod deflate {
     use super::super::super::reader::deflate::{self, Token};
     use super::lz77::copy_back;
@@ -25,19 +22,17 @@ pub(crate) mod deflate {
         (!invalid_copy).then_some((output, info.compressed_bytes))
     }
 
-    /// Decodes a complete zlib-wrapped DEFLATE stream and verifies its Adler-32.
-    #[cfg(feature = "pdf")]
+    #[cfg(any(feature = "pdf", feature = "tiff"))]
     pub(crate) fn inflate_zlib(bytes: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
         read_zlib(bytes, max_bytes).and_then(|(out, used)| (used == bytes.len()).then_some(out))
     }
 
-    /// Reads one complete zlib stream, allowing unused bytes appended by its container.
     #[cfg(feature = "png")]
     pub(crate) fn inflate_zlib_prefix(bytes: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
         read_zlib(bytes, max_bytes).map(|(out, _)| out)
     }
 
-    #[cfg(any(feature = "pdf", feature = "png"))]
+    #[cfg(any(feature = "pdf", feature = "png", feature = "tiff"))]
     fn read_zlib(bytes: &[u8], max_bytes: usize) -> Option<(Vec<u8>, usize)> {
         let &[cmf, flg] = bytes.get(..2)? else {
             return None;
@@ -57,7 +52,6 @@ pub(crate) mod deflate {
     }
 }
 
-/// Inverse block transform and sample reconstruction (baseline JPEG).
 #[cfg(feature = "jpeg")]
 pub(crate) mod dct {
     pub(in crate::core::omni::compression) type Matrix = [[f64; 8]; 8];
@@ -106,10 +100,14 @@ pub(crate) mod dct {
     }
 }
 
-/// Bounded backward copies, shared by DEFLATE and WebP.
-#[cfg(any(feature = "pdf", feature = "png", feature = "zip", feature = "webp"))]
+#[cfg(any(
+    feature = "pdf",
+    feature = "png",
+    feature = "zip",
+    feature = "webp",
+    feature = "tiff"
+))]
 pub(crate) mod lz77 {
-    /// Expands a backward reference, including those that overlap their own output.
     pub(crate) fn copy_back<T: Copy>(
         output: &mut Vec<T>,
         distance: usize,
@@ -150,7 +148,6 @@ pub(crate) mod lz77 {
     }
 }
 
-/// Scanline prediction shared by PNG and PDF.
 #[cfg(any(feature = "pdf", feature = "png"))]
 pub(crate) mod predictor {
     pub(crate) fn predict_byte(filter: u8, left: u8, above: u8, corner: u8) -> Option<u8> {
@@ -176,10 +173,8 @@ pub(crate) mod predictor {
     }
 }
 
-/// Signed Rice residuals for predictive subframes (FLAC).
 #[cfg(feature = "flac")]
 pub(crate) mod rice {
-    /// Reads a unary quotient and binary remainder, then unfolds the signed value.
     pub(crate) fn read_signed<B, E>(
         bits: &mut B,
         parameter: u8,
@@ -198,10 +193,19 @@ pub(crate) mod rice {
     }
 }
 
-/// PackBits-style literal and repeated runs (PDF RunLengthDecode).
-#[cfg(feature = "pdf")]
+#[cfg(any(feature = "pdf", feature = "tiff"))]
 pub(crate) mod rle {
+    #[cfg(feature = "pdf")]
     pub(crate) fn unpack_runs(bytes: &[u8], max_bytes: usize) -> Option<Vec<u8>> {
+        decode(bytes, max_bytes, true)
+    }
+
+    #[cfg(feature = "tiff")]
+    pub(crate) fn unpack_packbits(bytes: &[u8], exact_bytes: usize) -> Option<Vec<u8>> {
+        decode(bytes, exact_bytes, false).filter(|out| out.len() == exact_bytes)
+    }
+
+    fn decode(bytes: &[u8], max_bytes: usize, eof_at_128: bool) -> Option<Vec<u8>> {
         let mut out = Vec::new();
         let mut idx = 0usize;
 
@@ -210,7 +214,8 @@ pub(crate) mod rle {
             idx += 1;
 
             match control {
-                128 => break,
+                128 if eof_at_128 => break,
+                128 => (),
                 0..=127 => {
                     let count = usize::from(control) + 1;
                     if idx + count > bytes.len() {

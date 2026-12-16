@@ -2,7 +2,6 @@ use super::StlTriangle;
 use super::value::{MAX_TRIANGLES, invalid};
 use crate::api::ConvertError;
 
-/// Reads a single ASCII solid or the standard fixed-record binary STL layout.
 pub fn parse_stl(input: &[u8]) -> Result<Vec<StlTriangle>, ConvertError> {
     if input.len() > 128 * 1024 * 1024 {
         return Err(invalid("input exceeds 128 MiB"));
@@ -137,14 +136,13 @@ pub(crate) fn parse_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
                 ])
             })
             .collect();
-        return Ok(OmniValue::Map(vec![(
+        Ok(OmniValue::Map(vec![(
             "triangles".to_owned(),
             OmniValue::Array(rows),
-        )]));
+        )]))
     }
 }
 
-/// Adapts the native facet model to shared geometry for point projection.
 pub(crate) fn read_geometry(
     input: &[u8],
 ) -> Result<crate::core::omni::geometry::GeometryDocument, ConvertError> {

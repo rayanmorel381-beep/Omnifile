@@ -1,7 +1,6 @@
 use super::bits::Reader;
 use crate::core::omni::errors::ExchangeResult;
 
-// VP8L maps its first 120 distances onto a neighborhood in the image plane.
 const NEIGHBORS: [(i8, i8); 120] = [
     (0, 1),
     (1, 0),

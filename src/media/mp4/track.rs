@@ -1,7 +1,7 @@
-use super::error::invalid;
-use super::lexer::{Boxes, be32, be64, four};
+use super::lexer::{BoxView, Boxes, be32, be64, four};
 use super::value::Atom;
 use crate::api::{ConvertError, OmniValue as V};
+use crate::core::omni::errors::invalid_mp4 as invalid;
 use std::collections::BTreeSet;
 
 pub(super) fn read(atoms: &[Atom]) -> Result<Vec<V>, ConvertError> {
@@ -78,7 +78,7 @@ fn describe(track: &Atom, media: &[usize]) -> Result<(u32, V), ConvertError> {
     let number = be32(dref, 4)? as usize;
     let mut entries = Boxes::new(&dref[8..]);
     let mut refs = 0;
-    while let Some((kind, _, data)) = entries.next()? {
+    while let Some(BoxView { kind, data, .. }) = entries.next()? {
         if &kind != b"url " || data != [0, 0, 0, 1] {
             return Err(invalid("unsupported external media data reference"));
         }

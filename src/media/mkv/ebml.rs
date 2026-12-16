@@ -21,8 +21,7 @@ pub(super) fn shape(context: &str) -> ConvertError {
     ConvertError::structure(format!("Matroska : {context}"))
 }
 
-/// Consumes an EBML variable-sized integer. IDs retain their width marker.
-pub(super) fn vint<'a>(input: &mut &'a [u8], id: bool) -> Result<(u64, u64)> {
+pub(super) fn vint(input: &mut &[u8], id: bool) -> Result<(u64, u64)> {
     let first = *input.first().ok_or_else(|| invalid("VINT manquant"))?;
     let width = first.leading_zeros() as usize + 1;
     if width > if id { 4 } else { 8 } || input.len() < width {

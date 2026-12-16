@@ -15,3 +15,9 @@ The package routines are crate-internal. Use the public ZIP module if you only n
 No model geometry conversion, relationship resolution, or model generation. A ZIP/content-types check is not conformance validation.
 
 [Source module](../../../src/mesh/three_mf/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Package operations](package.md)
+
+[Related tests](../../../src/mesh/three_mf/tests.rs).

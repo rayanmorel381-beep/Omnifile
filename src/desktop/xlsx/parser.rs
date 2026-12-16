@@ -10,7 +10,6 @@ use super::{
 use crate::core::omni::{errors::ConvertError, value::OmniValue as Value};
 use std::collections::BTreeSet;
 
-/// Reads worksheet cells in workbook order without evaluating formulas.
 pub(crate) fn read(input: &[u8]) -> Result<Value, ConvertError> {
     let mut package = Package::open(input)?;
     let root_rels = package.relationships("")?;

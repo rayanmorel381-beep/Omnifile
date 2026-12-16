@@ -1,8 +1,8 @@
-use super::error::DxfError;
-pub(crate) fn pairs(input: &str) -> Result<Vec<(&str, &str)>, DxfError> {
+use crate::core::omni::errors::{ExchangeError, ExchangeResult};
+pub(crate) fn pairs(input: &str) -> ExchangeResult<Vec<(&str, &str)>> {
     let lines: Vec<&str> = input.lines().map(str::trim_end).collect();
-    if lines.len() % 2 != 0 {
-        return Err(DxfError::UnexpectedEof);
+    if !lines.len().is_multiple_of(2) {
+        return Err(ExchangeError::UnexpectedEof);
     }
     Ok(lines
         .chunks_exact(2)

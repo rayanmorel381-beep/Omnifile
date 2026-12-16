@@ -17,3 +17,11 @@ DCT with Huffman coding as specified in
   not applied or preserved.
 
 See [feature profiles](../../FEATURES.md) for codec availability.
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Reader](reader.md)
+- [Writer](writer.md)
+
+[Related tests](../../../src/media/jpeg/tests.rs).

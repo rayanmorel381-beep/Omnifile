@@ -1,6 +1,6 @@
 # Markdown — Error
 
-[Rust source](../../../src/desktop/markdown/error.rs) · [Feature profiles](../../FEATURES.md)
+[Rust source](../../../src/core/omni/errors.rs) · [Feature profiles](../../FEATURES.md)
 
 This implementation belongs to the `markdown` Cargo feature in the standard profile. Use the error kind and byte offset for diagnostics; the format-specific error can be adapted by the core facade.
 

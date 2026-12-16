@@ -65,21 +65,25 @@ pub struct Vertex {
     pub uv: [f64; 2],
 }
 
+#[cfg(any(
+    feature = "obj",
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
+    feature = "ply",
+    feature = "stl"
+))]
 use super::{errors::ConvertError, value::OmniValue as V};
 
 #[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
     feature = "obj",
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
     feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
+    feature = "stl"
 ))]
 pub(super) fn read_geometry(
     fmt: super::format::Format,
@@ -117,18 +121,12 @@ pub(super) fn read_geometry(
 }
 
 #[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
     feature = "obj",
-    feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
+    feature = "ply"
 ))]
 pub(super) fn model_value(doc: GeometryDocument) -> V {
     let assemblies = doc
@@ -197,20 +195,7 @@ pub(super) fn model_value(doc: GeometryDocument) -> V {
     ])
 }
 
-#[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
-    feature = "obj",
-    feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
-))]
+#[cfg(any(feature = "obj", feature = "dxf", feature = "stl"))]
 pub(super) fn point_table(doc: &GeometryDocument) -> Result<V, ConvertError> {
     let mut rows = Vec::new();
     for p in &doc.parts {
@@ -251,18 +236,12 @@ pub(super) fn point_table(doc: &GeometryDocument) -> Result<V, ConvertError> {
 }
 
 #[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
     feature = "obj",
-    feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
+    feature = "ply"
 ))]
 fn object<const N: usize>(entries: [(&str, V); N]) -> V {
     V::Map(
@@ -274,36 +253,25 @@ fn object<const N: usize>(entries: [(&str, V); N]) -> V {
 }
 
 #[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
     feature = "obj",
-    feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
+    feature = "ply"
 ))]
 fn numbers<const N: usize>(values: [f64; N]) -> V {
     V::Array(values.into_iter().map(V::Float).collect())
 }
 
 #[cfg(any(
-    feature = "brep",
-    feature = "dxf",
-    feature = "iges",
-    feature = "parasolid",
-    feature = "step",
-    feature = "fbx",
-    feature = "glb",
-    feature = "gltf",
     feature = "obj",
+    feature = "dxf",
+    feature = "step",
+    feature = "iges",
+    feature = "glb",
     feature = "ply",
-    feature = "stl",
-    feature = "three_mf"
+    feature = "stl"
 ))]
 fn unit_name(unit: Unit) -> &'static str {
     match unit {

@@ -1,40 +1,22 @@
-//! Markdown inline span parsing and validation helpers.
+use crate::core::omni::errors::{MdError, MdErrorKind};
 
-use super::error::{MdError, MdErrorKind};
-
-/// Inline Markdown span produced by the inline parser.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MdInline {
-    /// Plain text span with no special formatting.
     Text(String),
-    /// Bold / strong emphasis span.
     Bold(String),
-    /// Italic / emphasis span.
     Italic(String),
-    /// Inline code span.
     Code(String),
-    /// Hyperlink with visible text and target URL.
     Link {
-        /// Visible text for the link.
         text: String,
-        /// Target URL or link destination.
         url: String,
     },
-    /// Image span with alt text and source URL.
     Image {
-        /// Alternative text for the image.
         alt: String,
-        /// Source URL or path for the image.
         url: String,
     },
-    /// Inline math span.
     Math(String),
 }
 
-/// Parses a Markdown paragraph fragment into inline spans.
-///
-/// `base_offset` is threaded into any reported error so callers can map the
-/// failure back to the original source document.
 pub fn parse_inline(text: &str, base_offset: usize) -> Result<Vec<MdInline>, MdError> {
     let bytes = text.as_bytes();
     let mut spans: Vec<MdInline> = Vec::new();
@@ -175,7 +157,6 @@ pub fn parse_inline(text: &str, base_offset: usize) -> Result<Vec<MdInline>, MdE
     Ok(spans)
 }
 
-/// Validates inline Markdown without allocating a full higher-level AST.
 pub fn validate_inline(text: &str, base_offset: usize) -> Result<(), MdError> {
     parse_inline(text, base_offset)?;
     Ok(())

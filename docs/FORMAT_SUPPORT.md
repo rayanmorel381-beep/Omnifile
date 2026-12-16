@@ -25,9 +25,10 @@ actually work. Recognition, a native module, and a shared codec are different th
 | Mesh | FBX, glTF, 3MF | Not connected | Limited native header/package checks and byte pass-through |
 | Media | PNG, JPEG, WebP | Read/write and raster conversion | PNG, baseline JPEG, static lossless VP8L; shared RGBA8 |
 | Media | WAV, AIFF, FLAC | Read/write | Integer PCM or lossless audio; native WAV ↔ AIFF and WAV ↔ FLAC paths |
-| Media | MP3, MP4, MKV | Read/write supported packet/container subsets | Retains encoded payloads; no signal/video transcoding |
-| Media | SVG | Read/write text bytes | Opening marker check only; no rendering or sanitizer |
-| Media | AAC, M4A, MOV, Ogg, Opus, TIFF, WebM | Not connected | Native signature checks and byte pass-through only |
+| Media | AAC/ADTS, MP3, Ogg, Opus | Read/write supported frame and page profiles | Retains encoded payloads; no PCM transcoding |
+| Media | MP4, M4A, MOV, MKV, WebM | Read/write supported timeline and container profiles | Retains encoded payloads; no signal/video transcoding |
+| Media | TIFF | Read/write supported single-page 8-bit raster profiles | Decodes raw/LZW/Deflate/PackBits strips, writes RGBA |
+| Media | SVG | Validate XML root, read/write source text | No rendering or sanitization |
 | MAO | Ableton Live, FL Studio and other project formats | Not connected | [Future work and scaffolding](mao/README.md); no usable DAW project codec |
 
 Read/write describes the implemented model, not every input subtype or every

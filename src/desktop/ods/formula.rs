@@ -37,10 +37,10 @@ pub(super) fn write_formula(text: &str, native: Option<&str>) -> Result<String, 
     }
     if let Some(raw) = native {
         if raw.len() > MAX_CELL_TEXT
-            || !raw
+            || raw
                 .strip_prefix("of:=")
                 .or_else(|| raw.strip_prefix("oooc:="))
-                .is_some_and(|s| !s.trim().is_empty())
+                .is_none_or(|s| s.trim().is_empty())
         {
             return Err(bad("invalid native OpenFormula"));
         }

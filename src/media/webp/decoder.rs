@@ -170,8 +170,8 @@ impl Groups {
         let group = if self.grid.is_empty() {
             0
         } else {
-            let x = cursor % width >> self.shift;
-            let y = cursor / width >> self.shift;
+            let x = (cursor % width) >> self.shift;
+            let y = (cursor / width) >> self.shift;
             group_id(self.grid[y * self.width + x])
         };
         &self.colors[group]

@@ -8,7 +8,8 @@ See the [documentation index](README.md) for individual file formats.
 |---|---|
 | Default | The desktop profile |
 | desktop | Text and office formats, including TXT and TSV |
-| full | Desktop formats plus the CAD, mesh and media feature groups |
+| full | Desktop plus CAD, code, media, mesh and MAO feature groups |
+| code | [14 source languages plus TSX](code/README.md); per-language features are also available |
 | pdf | Experimental native PDF inspection, text extraction and export |
 | cad | STEP, IGES, BREP, Parasolid and DXF |
 | mesh | GLB, FBX, PLY, OBJ, glTF, STL and 3MF |
@@ -29,9 +30,11 @@ is not a substitute for codec support; unfinished codecs are tracked in the
 - FLAC reads and writes native lossless audio; AIFF reads and writes integer PCM.
 - PNG, baseline JPEG and static lossless WebP read and write real pixels through
   the [shared raster API](media/raster.md).
-- MP3 exchanges validated Layer III frames; unfragmented MP4 and a bounded MKV
-  subset exchange container structures and compressed packets. These paths do
-  not decode MP3 to PCM, encode PCM to MP3, or transcode video.
+- AAC/ADTS, MP3, Ogg and Opus exchange validated frames or pages. MP4/M4A/MOV
+  and Matroska/WebM exchange supported container and packet structures.
+  Those paths do not decode PCM or transcode audio/video.
+- TIFF reads common strip compression schemes and writes uncompressed RGBA.
+  SVG validates its XML document root and preserves the original source.
 - Formats still under implementation return an explicit unsupported-format error.
 
 ## Shared compression
@@ -62,4 +65,4 @@ content and tabular data exports as delimited text. The standalone HTML tool
 is separate from these Cargo feature profiles.
 
 OCR uses local binaries and installed language data. Validation and
-PDF-to-PDF copies do not invoke OCR. The Rust package has no third-party crate dependencies. The browser’s PDF image upload and the native raster conversion API are separate.
+PDF-to-PDF copies do not invoke OCR. The default desktop features have no third-party crate dependencies; code features use optional Tree-sitter grammars. The browser’s PDF image upload and the native raster conversion API are separate.

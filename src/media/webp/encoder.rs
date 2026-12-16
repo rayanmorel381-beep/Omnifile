@@ -23,7 +23,7 @@ pub(crate) fn encode(image: &Raster) -> ExchangeResult<Vec<u8>> {
         usize::from(image.rgba.chunks_exact(4).any(|p| p[3] != 255)),
         1,
     );
-    writer.write(0, 6); // Version, no transforms, no color cache, a single prefix group.
+    writer.write(0, 6);
 
     let (mut green, mut red, mut blue, mut alpha) =
         ([0; GREEN_ALPHABET], [0; 256], [0; 256], [0; 256]);
@@ -42,7 +42,7 @@ pub(crate) fn encode(image: &Raster) -> ExchangeResult<Vec<u8>> {
     let red = Code::write(&mut writer, &red);
     let blue = Code::write(&mut writer, &blue);
     let alpha = Code::write(&mut writer, &alpha);
-    simple(&mut writer, &[1]); // VP8L plane-distance code 2: one pixel left.
+    simple(&mut writer, &[1]);
 
     visit_pixels(&image.rgba, |start, run| {
         if run == 0 {

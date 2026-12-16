@@ -22,8 +22,6 @@ pub(super) struct Header {
 }
 
 impl Header {
-    // Layer III has half as many samples per frame at lower sample rates.
-    // Header arithmetic cross-checked against FFmpeg's mpegaudiodecheader.c.
     pub(super) fn read(input: &[u8]) -> ExchangeResult<Self> {
         let raw: [u8; 4] = input
             .get(..4)

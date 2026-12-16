@@ -64,7 +64,6 @@ pub(super) fn id3v2_length(input: &[u8]) -> ExchangeResult<usize> {
         size = (size << 7) | usize::from(byte);
     }
     let body_end = 10 + size;
-    // The v2.4 size excludes the ten-byte header and the optional footer.
     let with_footer = header[3] == 4 && header[5] & 0x10 != 0;
     let length = body_end + if with_footer { 10 } else { 0 };
     if length > input.len() {

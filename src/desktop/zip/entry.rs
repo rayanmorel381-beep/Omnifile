@@ -75,8 +75,6 @@ pub(super) fn parse<'a>(
 }
 
 impl ZipEntry<'_> {
-    /// Inspects the DEFLATE block structure and counts output bytes without inflating them.
-    /// This does not verify the CRC of the decoded contents.
     pub fn deflate_info(&self, max_bytes: usize) -> Result<super::DeflateInfo, ZipError> {
         if self.compression != Compression::Deflated {
             return Err(ZipError::Unsupported("member is not DEFLATE-compressed"));

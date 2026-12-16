@@ -1,5 +1,13 @@
 # Omnifile documentation
 
+Format guides link to implementation pages where there is a native parser,
+writer or other substantive module. Signature checks and byte pass-through
+are described in their format guide without implying a full codec.
+
+## Code
+
+- [Programming languages and source exchange](code/README.md)
+
 ## Desktop formats
 
 - [CSV](desktop/csv/parser.md)

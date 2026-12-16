@@ -1,9 +1,6 @@
-//! Markdown serialization helpers.
-
 use super::inline::MdInline;
 use super::value::MdNode;
 
-/// Serializes a Markdown AST back into Markdown text.
 pub fn write_md(node: &MdNode) -> String {
     let mut out = String::new();
     write_block(&mut out, node, false);
@@ -159,7 +156,6 @@ fn write_table(out: &mut String, headers: &[String], rows: &[Vec<String>]) {
     }
 }
 
-/// Writes a single Markdown heading.
 pub fn write_md_heading(level: u8, text: &str) -> String {
     write_md(&MdNode::Heading {
         level: level.clamp(1, 6),
@@ -167,7 +163,6 @@ pub fn write_md_heading(level: u8, text: &str) -> String {
     })
 }
 
-/// Writes a code block with a fence longer than any backtick run in its content.
 pub fn write_md_code_block(content: &str) -> String {
     let ticks = content
         .split(|c| c != '\x60')
@@ -181,7 +176,6 @@ pub fn write_md_code_block(content: &str) -> String {
     )
 }
 
-/// Writes a Markdown table with escaped cell separators.
 pub fn write_md_table(headers: &[&str], rows: &[Vec<String>]) -> String {
     let mut out = String::new();
     format_row(&mut out, headers.iter().copied());
@@ -199,7 +193,6 @@ pub fn write_md_table(headers: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
-/// Appends one escaped Markdown table row.
 pub fn write_md_row(out: &mut String, label: &str, value: &str) {
     format_row(out, [label, value]);
 }

@@ -1,6 +1,3 @@
-//! CSV writer helpers for serializing tabular data.
-
-/// Serializes a header row and string rows into CSV text.
 pub fn write_csv(header: &[&str], rows: &[Vec<String>]) -> String {
     let mut out = String::new();
     for (i, h) in header.iter().enumerate() {
@@ -21,7 +18,6 @@ pub fn write_csv(header: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
-/// Appends a single field, escaping record separators, commas and quotes.
 pub fn push_csv_field(out: &mut String, field: &str) {
     if field.contains([',', '"', '\n', '\r']) {
         out.push('"');

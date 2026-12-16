@@ -1,9 +1,7 @@
-//! HTML parser implementation, depth checks, and strict validation helpers.
-
 use super::entity::validate_entity;
-use super::error::{HtmlError, HtmlErrorKind};
 use super::lexer::Cursor;
 use super::value::HtmlValue;
+use crate::core::omni::errors::{HtmlError, HtmlErrorKind};
 
 const VOID_ELEMENTS: &[&str] = &[
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source",
@@ -12,23 +10,16 @@ const VOID_ELEMENTS: &[&str] = &[
 
 const RAW_TEXT_ELEMENTS: &[&str] = &["script", "style"];
 
-/// Default maximum nesting depth accepted by the HTML parser.
 pub const DEFAULT_MAX_HTML_DEPTH: usize = 2048;
 
-/// Resource limits used to bound HTML parsing on large or adversarial input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HtmlLimits {
-    /// Maximum element nesting depth accepted during parsing.
     pub max_depth: usize,
-    /// Maximum total number of nodes accepted in the document.
     pub max_node_count: usize,
-    /// Maximum number of attributes allowed on a single element.
     pub max_attribute_count: usize,
-    /// Maximum length allowed for a single attribute value.
     pub max_attribute_value_len: usize,
 }
 
-/// Conservative default limits for HTML parsing and validation.
 pub const DEFAULT_HTML_LIMITS: HtmlLimits = HtmlLimits {
     max_depth: DEFAULT_MAX_HTML_DEPTH,
     max_node_count: 4 * 1024 * 1024,
@@ -36,7 +27,6 @@ pub const DEFAULT_HTML_LIMITS: HtmlLimits = HtmlLimits {
     max_attribute_value_len: 8 * 1024 * 1024,
 };
 
-/// Stateful HTML parser configured through [`HtmlLimits`].
 pub struct HtmlParser<'a> {
     cursor: Cursor<'a>,
     limits: HtmlLimits,
@@ -44,7 +34,6 @@ pub struct HtmlParser<'a> {
 }
 
 impl<'a> HtmlParser<'a> {
-    /// Creates a parser with [`DEFAULT_HTML_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -53,7 +42,6 @@ impl<'a> HtmlParser<'a> {
         }
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: HtmlLimits) -> Self {
         self.limits = limits;
         self
@@ -67,22 +55,24 @@ impl<'a> HtmlParser<'a> {
         self.max_depth(max_depth)
     }
 
-    /// Overrides only the maximum nesting depth.
     pub const fn max_depth(mut self, max_depth: usize) -> Self {
         self.limits.max_depth = max_depth;
         self
     }
 
-    /// Parses the document and returns a top-level [`HtmlValue`].
     pub fn parse(mut self) -> Result<HtmlValue<'a>, HtmlError> {
         self.parse_nodes(0)?;
+        if !self.cursor.is_eof() {
+            return Err(HtmlError::new(
+                HtmlErrorKind::MismatchedClosingTag,
+                self.cursor.position(),
+            ));
+        }
         Ok(HtmlValue::Document)
     }
 
-    /// Validates the document without retaining a DOM-like structure.
-    pub fn validate(mut self) -> Result<(), HtmlError> {
-        self.parse_nodes(0)?;
-        Ok(())
+    pub fn validate(self) -> Result<(), HtmlError> {
+        self.parse().map(|_| ())
     }
 
     fn tick_node(&mut self) -> Result<(), HtmlError> {
@@ -224,9 +214,13 @@ impl<'a> HtmlParser<'a> {
     }
 
     fn parse_attribute(&mut self) -> Result<(), HtmlError> {
+        let name_start = self.cursor.position();
         self.cursor.read_while(|b| {
             b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b':' || b == b'.'
         });
+        if self.cursor.position() == name_start {
+            return Err(HtmlError::new(HtmlErrorKind::UnexpectedToken, name_start));
+        }
 
         self.cursor.skip_ws();
 
@@ -353,7 +347,6 @@ fn eq_ignore_ascii_case(a: &str, b: &str) -> bool {
         .all(|(x, y)| x.eq_ignore_ascii_case(&y))
 }
 
-/// Parses HTML input using [`DEFAULT_HTML_LIMITS`].
 pub fn parse_html(bytes: &[u8]) -> Result<HtmlValue<'_>, HtmlError> {
     HtmlParser::new(bytes).parse()
 }
@@ -372,18 +365,15 @@ pub fn parse_html_with_max_depth(
     HtmlParser::new(bytes).with_max_depth(max_depth).parse()
 }
 
-/// Performs fast HTML validation without keeping a parsed tree.
 pub fn validate_html(bytes: &[u8]) -> Result<(), HtmlError> {
     HtmlParser::new(bytes).validate()
 }
 
-/// Reads and validates a HTML file from disk.
 pub fn validate_html_file(path: &std::path::Path) -> Result<(), HtmlError> {
     let bytes = std::fs::read(path).map_err(|_| HtmlError::new(HtmlErrorKind::IoError, 0))?;
     validate_html(&bytes)
 }
 
-/// Extracts a lightweight list of tag and node markers from a HTML text input.
 pub fn html_node_tags(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let doc = HtmlValue::Document;
@@ -414,7 +404,6 @@ pub fn html_node_tags(text: &str) -> Vec<String> {
     out
 }
 
-/// Performs stricter HTML validation, including duplicate-attribute and entity checks.
 pub fn strict_validate_html(bytes: &[u8]) -> Result<(), HtmlError> {
     HtmlParser::new(bytes).validate()?;
     for (i, &b) in bytes.iter().enumerate() {
@@ -496,8 +485,8 @@ fn has_duplicate_html_attrs(bytes: &[u8]) -> bool {
 }
 
 use crate::core::omni::errors::ConvertError;
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::utf8_error;
 use crate::core::omni::value::OmniValue;
 
 pub(crate) fn parse_html_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
@@ -762,7 +751,7 @@ fn html_is_void_element(tag: &str) -> bool {
     )
 }
 
-use crate::core::omni::parser::parse_error_with_context;
+use crate::core::omni::errors::parse_error_with_context;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let text = core::str::from_utf8(input).map_err(|e| utf8_error(Format::Html, input, e))?;
     crate::desktop::html::parse_html(input).map_err(|e| {

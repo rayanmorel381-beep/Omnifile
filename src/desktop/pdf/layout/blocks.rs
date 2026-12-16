@@ -66,14 +66,14 @@ impl<'a, 'b> Composer<'a, 'b> {
                     self.block(item, (x + 18.0).min(RIGHT - 90.0))?;
                 }
             }
-            Block::CodeBlock { content, .. } => self.code(content, x)?,
+            Block::Code { content, .. } => self.code(content, x)?,
             Block::ThematicBreak => {
                 self.flow.reserve(15.0);
                 self.flow
                     .rect(x, self.flow.y - 5.0, RIGHT - x, 0.65, "0.77 0.81 0.87");
                 self.flow.gap(15.0);
             }
-            Block::BlockQuote { children } => {
+            Block::Quote { children } => {
                 self.flow.reserve(17.0);
                 self.flow.rect(x, self.flow.y, 2.0, 13.0, "0.35 0.54 0.76");
                 for child in children {

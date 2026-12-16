@@ -1,4 +1,5 @@
-use super::{error::MaoError, value::MaoProject};
+use super::value::MaoProject;
+use crate::core::omni::errors::MaoError;
 fn vlq(mut n: u32) -> Vec<u8> {
     let mut out = vec![u8::try_from(n & 0x7f).expect("VLQ byte fits")];
     n >>= 7;

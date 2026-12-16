@@ -53,7 +53,6 @@ pub(crate) fn write_omni(value: &OmniValue) -> Result<Vec<u8>, OmniError> {
     .map_err(|e| OmniError::parse(e.to_string()))
 }
 
-/// Writes canonical FORM/AIFF, preserving all sample bytes but no ancillary metadata.
 pub fn write_aiff(audio: &Aiff<'_>) -> Result<Vec<u8>, ConvertError> {
     let frames = audio.frames()?;
     let pcm =

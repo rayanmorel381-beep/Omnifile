@@ -1,41 +1,33 @@
 use std::path::Path;
 
 macro_rules! formats {
-    ($($name:ident => ($canonical:literal, [$($alias:literal),*], $binary:literal, $ready:literal)),+ $(,)?) => {
-        /// File formats recognized by Omnifile, including codecs still in development.
+    ($($name:ident => ($canonical:literal, [$($alias:literal),*], $binary:literal, $ready:literal $(, $feature:literal)?)),+ $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum Format { $($name),+ }
 
         impl Format {
-            /// Lists known formats; recognition does not guarantee codec support.
-            pub const ALL: [Self; 45] = [$(Self::$name),+];
+            pub const ALL: [Self; 0 $(+ { let _ = Self::$name; 1 })+] = [$(Self::$name),+];
 
-            /// Returns the canonical lowercase identifier.
             pub const fn as_str(self) -> &'static str {
                 match self { $(Self::$name => $canonical),+ }
             }
 
-            /// Returns the accepted filename extensions.
             pub const fn extensions(self) -> &'static [&'static str] {
                 match self { $(Self::$name => &[$canonical $(, $alias)*]),+ }
             }
 
-            /// Returns whether the format needs a byte-oriented representation.
             pub const fn is_binary(self) -> bool {
                 match self { $(Self::$name => $binary),+ }
             }
 
-            /// Returns whether the format is treated as UTF-8 rather than arbitrary bytes.
             pub const fn is_text(self) -> bool {
                 !self.is_binary()
             }
 
-            /// Returns whether the format has a strict validation entry point.
             pub const fn supports_strict_validation(self) -> bool {
-                match self { $(Self::$name => $ready && cfg!(feature = $canonical)),+ }
+                match self { $(Self::$name => $ready && formats!(@enabled $canonical $($feature)?)),+ }
             }
 
-            /// Recognizes an extension independently of the active features.
             pub fn from_extension(ext: &str) -> Option<Self> {
                 match ext.trim_start_matches('.').to_ascii_lowercase().as_str() {
                     $($canonical $(| $alias)* => Some(Self::$name),)+
@@ -43,16 +35,17 @@ macro_rules! formats {
                 }
             }
 
-            /// Recognizes the format from a path extension.
             pub fn from_path(path: &Path) -> Option<Self> {
                 path.extension().and_then(|s| s.to_str()).and_then(Self::from_extension)
             }
 
             pub(super) const fn enabled(self) -> bool {
-                match self { $(Self::$name => cfg!(feature = $canonical)),+ }
+                match self { $(Self::$name => formats!(@enabled $canonical $($feature)?)),+ }
             }
         }
     };
+    (@enabled $canonical:literal $feature:literal) => { cfg!(feature = $feature) };
+    (@enabled $canonical:literal) => { cfg!(feature = $canonical) };
 }
 
 formats! {
@@ -87,20 +80,71 @@ formats! {
     Odt => ("odt", [], true, true),
     Jpeg => ("jpeg", ["jpg", "jpe"], true, true),
     Webp => ("webp", [], true, true),
-    Tiff => ("tiff", ["tif"], true, false),
-    Svg => ("svg", [], false, false),
+    Tiff => ("tiff", ["tif"], true, true),
+    Svg => ("svg", [], false, true),
     Aiff => ("aiff", ["aif", "aifc"], true, true),
-    Ogg => ("ogg", ["oga"], true, false),
-    Opus => ("opus", [], true, false),
-    M4a => ("m4a", [], true, false),
-    Aac => ("aac", [], true, false),
-    Webm => ("webm", [], true, false),
+    Ogg => ("ogg", ["oga"], true, true),
+    Opus => ("opus", [], true, true),
+    M4a => ("m4a", [], true, true),
+    Aac => ("aac", [], true, true),
+    Webm => ("webm", [], true, true),
     Mkv => ("mkv", [], true, true),
-    Mov => ("mov", [], true, false),
+    Mov => ("mov", [], true, true),
     Gltf => ("gltf", [], false, false),
     Stl => ("stl", [], true, true),
     ThreeMf => ("three_mf", ["3mf"], true, false),
     Dxf => ("dxf", [], true, true),
+    Http => ("http", [], false, true),
+    Har => ("har", [], false, true),
+    Pcap => ("pcap", [], true, true),
+    Pcapng => ("pcapng", [], true, true),
+    Dns => ("dns", [], true, true),
+    Websocket => ("websocket", ["ws"], true, true),
+    Netflow => ("netflow", ["nfcapd"], true, true),
+    Arp => ("arp", [], true, true),
+    Ipv4 => ("ipv4", ["ip"], true, true),
+    Ipv6 => ("ipv6", [], true, true),
+    Icmp => ("icmp", [], true, true),
+    Udp => ("udp", [], true, true),
+    Tcp => ("tcp", [], true, true),
+    C => ("c", [], false, true),
+    Cobol => ("cobol", ["cob", "cbl", "cpy"], false, true),
+    Cpp => ("cpp", ["cc", "cxx", "hpp", "hh", "hxx", "inl"], false, true),
+    Cuda => ("cuda", ["cu", "cuh"], false, true),
+    Java => ("java", [], false, true),
+    JavaScript => ("javascript", ["js", "jsx", "cjs", "mjs"], false, true),
+    OpenCl => ("opencl", ["cl"], false, true),
+    Python => ("python", ["py", "pyi", "pyw"], false, true),
+    Ruby => ("ruby", ["rb", "rake", "gemspec"], false, true),
+    Rust => ("rust", ["rs"], false, true),
+    Sql => ("sql", [], false, true),
+    Swift => ("swift", [], false, true),
+    Tsql => ("tsql", [], false, true),
+    TypeScript => ("typescript", ["ts", "mts", "cts"], false, true),
+    Tsx => ("tsx", [], false, true, "typescript"),
+}
+
+impl Format {
+    pub const fn is_code(self) -> bool {
+        matches!(
+            self,
+            Self::C
+                | Self::Cobol
+                | Self::Cpp
+                | Self::Cuda
+                | Self::Java
+                | Self::JavaScript
+                | Self::OpenCl
+                | Self::Python
+                | Self::Ruby
+                | Self::Rust
+                | Self::Sql
+                | Self::Swift
+                | Self::Tsql
+                | Self::TypeScript
+                | Self::Tsx
+        )
+    }
 }
 
 pub(super) fn unavailable(format: Format, operation: &'static str) -> super::errors::ConvertError {

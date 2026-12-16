@@ -4,7 +4,6 @@ use crate::core::omni::{
     geometry::{GeometryDocument, Mesh, MeshTopology},
 };
 
-/// Extracts LINE entities from an ASCII DXF ENTITIES section.
 pub fn read(input: &[u8]) -> ExchangeResult<GeometryDocument> {
     if input.len() > 32 * 1024 * 1024 {
         return Err(ExchangeError::Invalid("DXF exceeds 32 MiB"));

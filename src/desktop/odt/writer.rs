@@ -22,7 +22,6 @@ const CONTENT_OPEN: &str = concat!(
     " xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\">"
 );
 
-/// Encodes document blocks or plain text as an OpenDocument 1.3 package.
 pub(crate) fn write(value: &OmniValue) -> Result<Vec<u8>, ConvertError> {
     let mut out = CONTENT_OPEN.to_owned();
     style_definitions(&mut out);

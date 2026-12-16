@@ -15,3 +15,11 @@ The pass-through is crate-internal. The shared registry recognizes glTF, but the
 No structural JSON verification, buffer/image resolution, scene interpretation, or shared geometry conversion is implemented for textual glTF.
 
 [Source module](../../../src/mesh/gltf/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Exact native acceptance check
+
+Requires UTF-8 and the quoted strings `asset` and `version` somewhere in it. There is no
+JSON parse or buffer resolution at this native boundary. The module is crate-internal.
+
+On success, the native path returns the input unchanged. It does not repair
+the format or produce an independently encoded file.

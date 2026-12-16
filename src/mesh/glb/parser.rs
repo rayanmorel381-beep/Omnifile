@@ -2,8 +2,14 @@ use super::GlbDocument;
 use crate::core::omni::errors::{ExchangeError, ExchangeResult};
 use crate::core::omni::geometry::{GeometryDocument, GeometryPart, Mesh, Vertex};
 
-/// Opens the native container without decoding its geometry.
 pub fn read(input: &[u8]) -> ExchangeResult<GlbDocument> {
+    read_chunks(input)?;
+    Ok(GlbDocument {
+        bytes: input.to_vec(),
+    })
+}
+
+pub fn read_chunks(input: &[u8]) -> ExchangeResult<(&[u8], &[u8])> {
     if input.len() < 12 || &input[..4] != b"glTF" {
         return Err(ExchangeError::Invalid("invalid GLB header"));
     }
@@ -12,17 +18,52 @@ pub fn read(input: &[u8]) -> ExchangeResult<GlbDocument> {
             "only GLB version 2 is supported",
         ));
     }
-    if u32::from_le_bytes(input[8..12].try_into().unwrap()) as usize != input.len() {
+    let length = u32::from_le_bytes(input[8..12].try_into().unwrap()) as usize;
+    if length != input.len() {
         return Err(ExchangeError::Invalid("GLB length mismatch"));
     }
-    Ok(GlbDocument {
-        bytes: input.to_vec(),
-    })
+    let mut offset = 12usize;
+    let mut json = None;
+    let mut binary = None;
+    while offset < length {
+        if length - offset < 8 {
+            return Err(ExchangeError::UnexpectedEof);
+        }
+        let chunk_len = u32::from_le_bytes(input[offset..offset + 4].try_into().unwrap()) as usize;
+        let end = offset
+            .checked_add(8)
+            .and_then(|v| v.checked_add(chunk_len))
+            .ok_or(ExchangeError::Invalid("GLB chunk overflow"))?;
+        if end > length {
+            return Err(ExchangeError::UnexpectedEof);
+        }
+        match &input[offset + 4..offset + 8] {
+            b"JSON" if json.is_none() => json = Some(&input[offset + 8..end]),
+            b"BIN\0" if binary.is_none() => binary = Some(&input[offset + 8..end]),
+            b"JSON" | b"BIN\0" => return Err(ExchangeError::Invalid("duplicate GLB chunk")),
+            _ => {}
+        }
+        offset = end;
+    }
+    Ok((
+        json.ok_or(ExchangeError::Invalid("GLB has no JSON chunk"))?,
+        binary.ok_or(ExchangeError::Invalid("GLB has no BIN chunk"))?,
+    ))
 }
 
 pub fn read_geometry(input: &[u8]) -> ExchangeResult<GeometryDocument> {
     let doc = read(input)?;
+    if input.len() < 20 {
+        return Err(ExchangeError::UnexpectedEof);
+    }
     let json_len = u32::from_le_bytes(input[12..16].try_into().unwrap()) as usize;
+    if &input[16..20] != b"JSON"
+        || 20usize
+            .checked_add(json_len)
+            .is_none_or(|end| end > input.len())
+    {
+        return Err(ExchangeError::Invalid("invalid GLB JSON chunk"));
+    }
     let json_start = 20;
     let json = std::str::from_utf8(&doc.bytes[json_start..json_start + json_len])
         .map_err(|_| ExchangeError::Utf8)?;
@@ -57,8 +98,17 @@ pub fn read_geometry(input: &[u8]) -> ExchangeResult<GeometryDocument> {
     let count = field(acc, "count")
         .and_then(|v| v.as_integer())
         .ok_or(ExchangeError::Invalid("GLB accessor has no count"))? as usize;
-    let bin_start = 20 + json_len + 8;
-    let bytes = &input[bin_start + base..];
+    let bin_header = 20 + json_len;
+    if bin_header + 8 > input.len() || &input[bin_header + 4..bin_header + 8] != b"BIN\0" {
+        return Err(ExchangeError::Invalid("missing GLB BIN chunk"));
+    }
+    let bin_len =
+        u32::from_le_bytes(input[bin_header..bin_header + 4].try_into().unwrap()) as usize;
+    let bin_start = bin_header + 8;
+    if bin_start + bin_len > input.len() || base > bin_len {
+        return Err(ExchangeError::UnexpectedEof);
+    }
+    let bytes = &input[bin_start + base..bin_start + bin_len];
     let mut mesh = Mesh::default();
     for i in 0..count {
         let p = i * 12;
@@ -90,7 +140,10 @@ pub fn read_geometry(input: &[u8]) -> ExchangeResult<GeometryDocument> {
             .and_then(|v| v.as_integer())
             .ok_or(ExchangeError::Invalid("GLB index accessor has no count"))?
             as usize;
-        let ibytes = &input[bin_start + ibase..];
+        if ibase > bin_len {
+            return Err(ExchangeError::UnexpectedEof);
+        }
+        let ibytes = &input[bin_start + ibase..bin_start + bin_len];
         let component = field(ia, "componentType")
             .and_then(|v| v.as_integer())
             .unwrap_or(5125);

@@ -1,5 +1,3 @@
-//! PDF text extraction and optional local character recognition.
-
 mod cmap;
 mod content;
 mod context;

@@ -83,7 +83,6 @@ fn rejects_fake_sync_truncation_and_invalid_documents() {
     assert!(write_omni(&value).is_err());
 }
 
-// Optional external-oracle fixtures, generated and independently decoded on Medias.
 #[test]
 fn external_mp3_roundtrips() {
     let Some(directory) = std::env::var_os("OMNI_MP3_ORACLE_DIR") else {

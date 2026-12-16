@@ -1,8 +1,21 @@
+#[cfg(feature = "json")]
 use json::document::{self, Value};
 #[cfg(not(feature = "pdf"))]
 use omnifile::api::{self, Format};
-use omnifile::desktop::{csv, html, json, markdown, toml, yaml};
+#[cfg(feature = "csv")]
+use omnifile::desktop::csv;
+#[cfg(feature = "html")]
+use omnifile::desktop::html;
+#[cfg(feature = "json")]
+use omnifile::desktop::json;
+#[cfg(feature = "markdown")]
+use omnifile::desktop::markdown;
+#[cfg(feature = "toml")]
+use omnifile::desktop::toml;
+#[cfg(feature = "yaml")]
+use omnifile::desktop::yaml;
 
+#[cfg(feature = "json")]
 #[test]
 fn json_document_preserves_source_data() {
     let bytes = br#"{"a/b":{"g":"\uD83C\uDF0D"},"n":18446744073709551615,"m": [ 1.230e+4, true ]}"#;
@@ -26,6 +39,7 @@ fn json_document_preserves_source_data() {
     assert!(document::to_vec(&Value::Number("1 true".into())).is_err());
 }
 
+#[cfg(feature = "json")]
 #[test]
 fn validates_sciforge_style_schema_and_rejects_unsupported_rules() {
     let rule = document::from_str(r#"{
@@ -74,6 +88,7 @@ fn validates_sciforge_style_schema_and_rejects_unsupported_rules() {
     }
 }
 
+#[cfg(feature = "yaml")]
 #[test]
 fn yaml_document_has_nested_data_from_block_structures() {
     let doc =
@@ -81,9 +96,11 @@ fn yaml_document_has_nested_data_from_block_structures() {
             .unwrap();
     assert_eq!(doc.pointer("/items/0/id").unwrap().as_u64(), Some(7));
     assert_eq!(doc.pointer("/items/1/enabled").unwrap(), &Value::Bool(true));
+    #[cfg(feature = "yaml")]
     assert!(yaml::document::parse(b"x: 1\nx: 2").is_err());
 }
 
+#[cfg(feature = "csv")]
 #[test]
 fn csv_stream_decodes_multiline_and_honors_limits() {
     let limits = csv::CsvLimits {
@@ -101,12 +118,18 @@ fn csv_stream_decodes_multiline_and_honors_limits() {
     );
 }
 
+#[cfg(any(feature = "json", feature = "toml", feature = "markdown"))]
 #[test]
-fn controlled_limits_and_markdown_render() {
+fn controlled_limits() {
+    #[cfg(feature = "json")]
     assert!(json::parse_json_with_max_depth(b"[[[0]]]", 1).is_err());
+    #[cfg(feature = "yaml")]
     assert!(yaml::parse_yaml_with_max_depth(b"a:\n  b:\n    c: 1\n", 1).is_err());
+    #[cfg(feature = "html")]
     assert!(html::parse_html_with_max_depth(b"<p><em><b>x</b></em></p>", 1).is_err());
+    #[cfg(feature = "toml")]
     assert!(toml::parse_toml_with_max_depth(b"x = [[[1]]]", 1).is_err());
+    #[cfg(feature = "markdown")]
     assert!(
         markdown::parse_md_with_limits(
             b"1234",
@@ -117,6 +140,11 @@ fn controlled_limits_and_markdown_render() {
         )
         .is_err()
     );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn markdown_to_html() {
     let html = omnifile::api::render_md_html("# Titre\n\n**&** [ok](https://example.com) <x>");
     assert!(html.contains("<h1>Titre</h1>"));
     assert!(html.contains("<strong>&amp;</strong>"));
@@ -134,6 +162,7 @@ fn pdf_is_not_available_without_opt_in() {
     );
 }
 
+#[cfg(feature = "json")]
 #[test]
 fn format_writers_keep_strings_and_escapes() {
     use json::JsonVal;
@@ -141,6 +170,11 @@ fn format_writers_keep_strings_and_escapes() {
         json::write_json_object(&[("a\"", JsonVal::Int(i64::MAX)), ("b", JsonVal::Raw("[1]"))]);
     let value: Value = document::from_str(&text).unwrap();
     assert_eq!(value["a\""].as_i64(), Some(i64::MAX));
+}
+
+#[cfg(feature = "yaml")]
+#[test]
+fn yaml_writer() {
     let text =
         yaml::write_yaml_document(&[("header", "phrase")], "items", &[vec![("key", "text")]]);
     assert_eq!(
@@ -150,17 +184,28 @@ fn format_writers_keep_strings_and_escapes() {
             .unwrap(),
         &Value::String("text".into())
     );
+}
+
+#[cfg(feature = "toml")]
+#[test]
+fn toml_writer() {
     let mut text = String::new();
     toml::push_toml_str(&mut text, "quoted\" key", "a\nb");
     toml::push_toml_num(&mut text, "length", "42");
     assert!(toml::validate_toml(text.as_bytes()).is_ok(), "{text}");
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn html_writer() {
     let mut text = String::new();
     html::push_js_escaped(&mut text, "</script>");
     assert!(!text.contains('<'));
 }
 
+#[cfg(feature = "yaml")]
 #[test]
-fn quoted_yaml_and_large_schema_bounds() {
+fn quoted_yaml() {
     let doc = yaml::document::parse(
         b"---\n# header\n\n\"some key\": 'it''s text'\nline: \"a\\nb\"\nitems: []\n",
     )
@@ -168,6 +213,11 @@ fn quoted_yaml_and_large_schema_bounds() {
     assert_eq!(doc["some key"].as_str(), Some("it's text"));
     assert_eq!(doc["line"].as_str(), Some("a\nb"));
     assert!(doc["items"].as_array().unwrap().is_empty());
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn large_schema_bounds() {
     let rule = document::from_str(r#"{"type":"integer","minimum":18446744073709551615}"#).unwrap();
     let validator = json::schema::validator_for(&rule).unwrap();
     assert!(
@@ -180,6 +230,11 @@ fn quoted_yaml_and_large_schema_bounds() {
             .validate(&document::from_str("18446744073709551615").unwrap())
             .is_ok()
     );
+}
+
+#[cfg(feature = "markdown")]
+#[test]
+fn markdown_code_block() {
     let rendered = markdown::write_md_code_block("a\n\x60\x60\x60");
     assert!(rendered.starts_with("\x60\x60\x60\x60\n"));
 }

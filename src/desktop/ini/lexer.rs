@@ -1,31 +1,24 @@
-//! Line-oriented scanning helpers for INI documents.
+use crate::core::omni::errors::{IniError, IniErrorKind};
 
-use super::error::{IniError, IniErrorKind};
-
-/// Significant INI line returned by the line cursor.
 pub struct IniLine<'a> {
     pub content: &'a str,
     pub offset: usize,
 }
 
-/// Sequential line cursor that skips blank and comment-only INI lines.
 pub struct LineCursor<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> LineCursor<'a> {
-    /// Creates a new line cursor over the raw document bytes.
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    /// Returns the current byte offset in the source document.
     pub const fn position(&self) -> usize {
         self.pos
     }
 
-    /// Returns the next meaningful INI line, skipping blanks and comments.
     pub fn next_line(&mut self) -> Result<Option<IniLine<'a>>, IniError> {
         loop {
             if self.pos >= self.bytes.len() {

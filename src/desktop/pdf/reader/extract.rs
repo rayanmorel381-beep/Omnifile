@@ -1,6 +1,6 @@
 use super::content::Text;
+use crate::core::omni::errors::PdfError;
 use crate::desktop::pdf::{
-    error::PdfError,
     layout::page::Page,
     parser::{Document, PdfParser, pages},
     value::PdfValue,

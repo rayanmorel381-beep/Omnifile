@@ -1,5 +1,3 @@
-// The browser resolves explicitly selected image files or optionally HTTPS links.
-// The Rust runtime receives only bounded JPEG bytes; it never fetches a URL.
 const omniPdfImages = {
   async prepare(input, headers) {
     const reveal = document.getElementById('pdf-remote-images').checked;
@@ -59,7 +57,6 @@ const omniPdfImages = {
     if (!remote || !url.startsWith('https://')) return null;
     let target=new URL(url);
     if(target.username||target.password)return null;
-    // docs.rs crate badges redirect to Shields; the intermediate redirect does not allow CORS.
     const docsBadge=target.origin==='https://docs.rs' && !target.search
       ? target.pathname.match(/^\/([A-Za-z0-9_-]+)\/badge\.svg$/) : null;
     if(docsBadge)target=new URL('https://img.shields.io/docsrs/'+docsBadge[1]+'/latest');

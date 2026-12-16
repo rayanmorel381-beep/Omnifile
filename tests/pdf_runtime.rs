@@ -1,3 +1,5 @@
+#![cfg(feature = "http")]
+
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpStream,
@@ -78,14 +80,20 @@ fn pdf_route_matches_build_capability() {
         "pdf:false"
     }));
     assert!(!page.contains("{{PDF_BRIDGE}}"));
+    #[cfg(feature = "json")]
     let (headers, pdf) = server.pdf("json", "pdf", r#"{"message":"Café à Paris"}"#.as_bytes());
+    #[cfg(not(feature = "json"))]
+    let (headers, pdf) = server.pdf("markdown", "pdf", "Café à Paris".as_bytes());
     if cfg!(feature = "pdf") {
         assert!(headers.starts_with("HTTP/1.1 200"));
         assert!(headers.contains("Content-Type: application/pdf"));
         assert!(pdf.starts_with(b"%PDF-"));
-        let (headers, json) = server.pdf("pdf", "json", &pdf);
-        assert!(headers.starts_with("HTTP/1.1 200"));
-        assert!(String::from_utf8(json).unwrap().contains("Café à Paris"));
+        #[cfg(feature = "json")]
+        {
+            let (headers, json) = server.pdf("pdf", "json", &pdf);
+            assert!(headers.starts_with("HTTP/1.1 200"));
+            assert!(String::from_utf8(json).unwrap().contains("Café à Paris"));
+        }
         let (headers, unchanged) = server.pdf("pdf", "pdf", &pdf);
         assert!(headers.starts_with("HTTP/1.1 200"));
         assert_eq!(unchanged, pdf);
@@ -145,4 +153,39 @@ fn markdown_images_use_the_same_engine_as_the_rust_api() {
         pdf.windows(b"/Subtype /Image".len())
             .any(|w| w == b"/Subtype /Image")
     );
+}
+
+#[test]
+fn rejects_foreign_origin() {
+    let server = Server::start();
+    let response = server.send(
+        "POST",
+        "/api/pdf",
+        "Origin: https://example.invalid\r\nX-Omnifile-Request: pdf\r\n",
+        b"",
+    );
+    assert!(response.0.starts_with("HTTP/1.1 403"));
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn reads_large_markdown_and_rejects_truncated_image_bundle() {
+    let server = Server::start();
+    let source = "A paragraph.\n\n".repeat(900) + "![end](last.jpg)";
+    let headers = |mode: &str| {
+        format!(
+            "Origin: http://{}\r\nX-Omnifile-Request: pdf\r\nContent-Type: application/octet-stream\r\nX-Omnifile-From: markdown\r\nX-Omnifile-To: pdf\r\nX-Omnifile-Images: {mode}\r\n",
+            server.addr
+        )
+    };
+    let (meta, data) = server.send("POST", "/api/pdf", &headers("list"), source.as_bytes());
+    assert!(meta.starts_with("HTTP/1.1 200"));
+    assert_eq!(data, br#"["last.jpg"]"#);
+    let response = server.send(
+        "POST",
+        "/api/pdf",
+        &headers("bundle"),
+        &[0, 0, 0, 3, 0, 0, 0, 1],
+    );
+    assert!(response.0.starts_with("HTTP/1.1 400"));
 }

@@ -1,34 +1,23 @@
-//! JSON value representation used by the format-specific parser.
-
-/// Format-specific JSON value representation returned by the parser.
+use crate::core::omni::errors::{JsonError, JsonErrorKind};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum JsonValue<'a> {
-    /// Null value.
     Null,
-    /// Boolean value.
     Bool(bool),
-    /// Numeric value.
     Number(f64),
-    /// Borrowed string value.
     String(&'a str),
-    /// Marker for an array container.
     Array,
-    /// Marker for an object container.
     Object,
 }
 
 impl<'a> JsonValue<'a> {
-    /// Returns `true` when the value represents a JSON object.
     pub const fn is_object(&self) -> bool {
         matches!(self, JsonValue::Object)
     }
 
-    /// Returns `true` when the value represents a JSON array.
     pub const fn is_array(&self) -> bool {
         matches!(self, JsonValue::Array)
     }
 
-    /// Borrows the underlying string when the value is `String`.
     pub const fn as_str(&self) -> Option<&str> {
         match self {
             JsonValue::String(v) => Some(v),
@@ -36,7 +25,6 @@ impl<'a> JsonValue<'a> {
         }
     }
 
-    /// Returns the contained boolean when the value is `Bool`.
     pub const fn as_bool(&self) -> Option<bool> {
         match self {
             JsonValue::Bool(v) => Some(*v),
@@ -44,11 +32,91 @@ impl<'a> JsonValue<'a> {
         }
     }
 
-    /// Returns the contained number when the value is `Number`.
     pub const fn as_number(&self) -> Option<f64> {
         match self {
             JsonValue::Number(v) => Some(*v),
             _ => None,
+        }
+    }
+}
+
+use super::{document::Value, parser::string::ParsedString};
+use crate::core::omni::value::OmniValue;
+use std::borrow::Cow;
+
+pub(crate) enum RawValue<'a> {
+    Null,
+    Bool(bool),
+    Number { lexeme: &'a str, offset: usize },
+    String(ParsedString<'a>),
+    Array(Vec<RawValue<'a>>),
+    Object(Vec<(Cow<'a, str>, RawValue<'a>)>),
+}
+
+impl<'a> RawValue<'a> {
+    pub(super) fn borrowed(self) -> JsonValue<'a> {
+        match self {
+            Self::Null => JsonValue::Null,
+            Self::Bool(value) => JsonValue::Bool(value),
+            Self::Number { lexeme, .. } => {
+                JsonValue::Number(lexeme.parse::<f64>().unwrap_or(f64::NAN))
+            }
+            Self::String(value) => JsonValue::String(value.raw),
+            Self::Array(_) => JsonValue::Array,
+            Self::Object(_) => JsonValue::Object,
+        }
+    }
+
+    pub(super) fn into_omni(self) -> Result<OmniValue, JsonError> {
+        Ok(match self {
+            Self::Null => OmniValue::Null,
+            Self::Bool(value) => OmniValue::Bool(value),
+            Self::Number { lexeme, offset } => {
+                if lexeme.contains(['.', 'e', 'E']) {
+                    let number = lexeme
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|n| n.is_finite())
+                        .ok_or(JsonError::new(JsonErrorKind::InvalidNumber, offset))?;
+                    OmniValue::Float(number)
+                } else {
+                    let number = lexeme
+                        .parse::<i64>()
+                        .map_err(|_| JsonError::new(JsonErrorKind::InvalidNumber, offset))?;
+                    OmniValue::Integer(number)
+                }
+            }
+            Self::String(value) => OmniValue::String(value.text().into_owned()),
+            Self::Array(items) => OmniValue::Array(
+                items
+                    .into_iter()
+                    .map(Self::into_omni)
+                    .collect::<Result<_, _>>()?,
+            ),
+            Self::Object(entries) => OmniValue::Map(
+                entries
+                    .into_iter()
+                    .map(|(key, value)| Ok((key.into_owned(), value.into_omni()?)))
+                    .collect::<Result<_, JsonError>>()?,
+            ),
+        })
+    }
+}
+
+impl From<RawValue<'_>> for Value {
+    fn from(value: RawValue<'_>) -> Self {
+        match value {
+            RawValue::Null => Self::Null,
+            RawValue::Bool(value) => Self::Bool(value),
+            RawValue::Number { lexeme, .. } => Self::Number(lexeme.into()),
+            RawValue::String(value) => Self::String(value.text().into_owned()),
+            RawValue::Array(items) => Self::Array(items.into_iter().map(Self::from).collect()),
+            RawValue::Object(entries) => Self::Object(
+                entries
+                    .into_iter()
+                    .map(|(key, value)| (key.into_owned(), Self::from(value)))
+                    .collect(),
+            ),
         }
     }
 }

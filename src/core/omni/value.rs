@@ -1,67 +1,19 @@
-//! Shared intermediate value representation used across all formats.
-
-/// Unified in-memory representation used as the conversion bridge between
-/// all supported formats.
-///
-/// Every parser eventually maps its native value model into `OmniValue`, which
-/// allows the core facade to offer a uniform conversion and rendering API even
-/// when the source and target formats have very different native structures.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OmniValue {
-    /// Absence of a value or explicit null marker.
     Null,
-    /// Boolean scalar.
     Bool(bool),
-    /// Signed integer scalar.
     Integer(i64),
-    /// Floating-point scalar.
     Float(f64),
-    /// Owned UTF-8 text.
     String(String),
-    /// Ordered collection of nested values.
     Array(Vec<OmniValue>),
-    /// Key/value object-like structure.
     Map(Vec<(String, OmniValue)>),
-    /// Tabular structure used mainly for CSV-like data.
     Table {
-        /// Column names for the table.
         headers: Vec<String>,
-        /// Row payload, where each cell is itself an `OmniValue`.
         rows: Vec<Vec<OmniValue>>,
     },
 }
 
-/// Conversion from a format-native value into the common Omni representation.
-///
-/// Format modules implement this boundary for their own document/value types;
-/// they never need to know about another format's internal representation.
-pub(crate) trait IntoOmniValue {
-    fn into_omni_value(self) -> Result<OmniValue, super::errors::ConvertError>;
-}
-
-/// Conversion from the common Omni representation into a format-native value.
-///
-/// Writers consume this boundary before serializing bytes in their native
-/// format. Keeping the trait here makes the direction of the data flow
-/// explicit and prevents format-to-format coupling.
-pub(crate) trait FromOmniValue: Sized {
-    fn from_omni_value(value: &OmniValue) -> Result<Self, super::errors::ConvertError>;
-}
-
-impl IntoOmniValue for OmniValue {
-    fn into_omni_value(self) -> Result<OmniValue, super::errors::ConvertError> {
-        Ok(self)
-    }
-}
-
-impl FromOmniValue for OmniValue {
-    fn from_omni_value(value: &OmniValue) -> Result<Self, super::errors::ConvertError> {
-        Ok(value.clone())
-    }
-}
-
 impl OmniValue {
-    /// Returns the contained string slice when the value is `String`.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             OmniValue::String(s) => Some(s),
@@ -69,7 +21,6 @@ impl OmniValue {
         }
     }
 
-    /// Returns the contained boolean when the value is `Bool`.
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             OmniValue::Bool(b) => Some(*b),
@@ -77,7 +28,6 @@ impl OmniValue {
         }
     }
 
-    /// Returns the contained integer when the value is `Integer`.
     pub fn as_integer(&self) -> Option<i64> {
         match self {
             OmniValue::Integer(n) => Some(*n),
@@ -85,7 +35,6 @@ impl OmniValue {
         }
     }
 
-    /// Returns the contained floating-point number when the value is `Float`.
     pub fn as_float(&self) -> Option<f64> {
         match self {
             OmniValue::Float(f) => Some(*f),
@@ -93,7 +42,6 @@ impl OmniValue {
         }
     }
 
-    /// Borrows the contained array items when the value is `Array`.
     pub fn as_array(&self) -> Option<&[OmniValue]> {
         match self {
             OmniValue::Array(v) => Some(v),
@@ -101,7 +49,6 @@ impl OmniValue {
         }
     }
 
-    /// Borrows the contained key/value entries when the value is `Map`.
     pub fn as_map(&self) -> Option<&[(String, OmniValue)]> {
         match self {
             OmniValue::Map(m) => Some(m),
@@ -109,7 +56,6 @@ impl OmniValue {
         }
     }
 
-    /// Borrows the `(headers, rows)` pair when the value is `Table`.
     pub fn as_table(&self) -> Option<(&[String], &[Vec<OmniValue>])> {
         match self {
             OmniValue::Table { headers, rows } => Some((headers, rows)),
@@ -117,12 +63,10 @@ impl OmniValue {
         }
     }
 
-    /// Returns `true` when the value is the `Null` variant.
     pub fn is_null(&self) -> bool {
         matches!(self, OmniValue::Null)
     }
 
-    /// Returns a stable, human-readable kind name for the current variant.
     pub fn type_name(&self) -> &'static str {
         match self {
             OmniValue::Null => "null",
@@ -137,7 +81,7 @@ impl OmniValue {
     }
 }
 
-pub(super) fn field<'a>(value: &'a OmniValue, name: &str) -> Option<&'a OmniValue> {
+pub(crate) fn field<'a>(value: &'a OmniValue, name: &str) -> Option<&'a OmniValue> {
     value
         .as_map()?
         .iter()

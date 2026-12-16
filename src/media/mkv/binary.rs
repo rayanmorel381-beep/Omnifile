@@ -19,7 +19,7 @@ pub(super) fn unhex(text: &str, max: usize) -> Result<Vec<u8>> {
             _ => None,
         }
     }
-    if text.len() % 2 != 0 || text.len() / 2 > max {
+    if !text.len().is_multiple_of(2) || text.len() / 2 > max {
         return Err(shape("longueur hexadécimale invalide"));
     }
     text.as_bytes()

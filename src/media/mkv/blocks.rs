@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 const TIMESTAMP: u32 = 0xE7;
 const SIMPLE: u32 = 0xA3;
 
-fn parse_block(mut data: &[u8], base: i64, tracks: &BTreeSet<u64>) -> Result<OmniValue> {
+pub(super) fn parse_block(mut data: &[u8], base: i64, tracks: &BTreeSet<u64>) -> Result<OmniValue> {
     let (track, _) = vint(&mut data, false)?;
     let header = data
         .get(..3)
@@ -58,13 +58,17 @@ pub(super) fn read(raw: &[u8], tracks: &BTreeSet<u64>, output: &mut Vec<OmniValu
     while !scan.is_empty() {
         let e = next(&mut scan, false)?;
         match e.id {
-            SIMPLE => {
+            SIMPLE | 0xA0 => {
                 if output.len() == MAX_PACKETS {
                     return Err(invalid("nombre limite de paquets dépassé"));
                 }
-                output.push(parse_block(e.data, time, tracks)?);
+                output.push(if e.id == SIMPLE {
+                    parse_block(e.data, time, tracks)?
+                } else {
+                    super::group::read(e.data, time, tracks)?
+                });
             }
-            0xA0 | 0xAF => return Err(invalid("BlockGroup et EncryptedBlock non pris en charge")),
+            0xAF => return Err(invalid("EncryptedBlock non pris en charge")),
             _ => (),
         }
     }
@@ -93,7 +97,6 @@ pub(super) fn write(
             .and_then(OmniValue::as_integer)
             .ok_or_else(|| shape("timestamp_ticks : entier attendu"))?;
 
-        // A new cluster lets each packet's signed 16-bit offset represent its original time.
         let relative = |signed: i64, unsigned: i64| {
             signed
                 .checked_sub(unsigned)
@@ -110,13 +113,12 @@ pub(super) fn write(
         let offset = relative(time, base).ok_or_else(|| shape("timestamp négatif hors limites"))?;
         let mut flags = 0;
         for (name, bit) in [("keyframe", 0x80), ("invisible", 0x08), ("discardable", 1)] {
-            if let Some(value) = get(fields, name) {
-                if value
+            if let Some(value) = get(fields, name)
+                && value
                     .as_bool()
                     .ok_or_else(|| shape("indicateur de bloc invalide"))?
-                {
-                    flags |= bit;
-                }
+            {
+                flags |= bit;
             }
         }
         let hex = get(fields, "payload_hex")
@@ -134,9 +136,23 @@ pub(super) fn write(
         let mut block = Vec::with_capacity(payload.len() + 11);
         encode_vint(track, &mut block)?;
         block.extend_from_slice(&offset.to_be_bytes());
-        block.push(flags);
+        let grouped = get(fields, "block_group")
+            .map(|value| value.as_bool().ok_or_else(|| shape("block_group invalide")))
+            .transpose()?
+            .unwrap_or(false);
+        block.push(if grouped { flags & 8 } else { flags });
         block.extend_from_slice(&payload);
-        element(SIMPLE, &block, &mut cluster)?;
+        if grouped {
+            super::group::write(&block, fields, &mut cluster)?;
+        } else {
+            if ["duration_ticks", "discard_padding_ns", "reference_blocks"]
+                .iter()
+                .any(|key| get(fields, key).is_some())
+            {
+                return Err(shape("métadonnées BlockGroup sans block_group"));
+            }
+            element(SIMPLE, &block, &mut cluster)?;
+        }
     }
     if !cluster.is_empty() {
         element(CLUSTER, &cluster, out)?;

@@ -16,7 +16,6 @@ const CONTENT_NS: &str = "http://schemas.openxmlformats.org/package/2006/content
 const MIME_BASE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 pub(super) const XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
 
-/// Writes a dependency-free XLSX package with one XML part per worksheet.
 pub(crate) fn write(value: &OmniValue) -> Result<Vec<u8>, ConvertError> {
     let sheets = sheets(value)?;
     let root_rels = format!(

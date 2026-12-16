@@ -1,12 +1,7 @@
-use crate::core::omni::{errors::ConvertError, parser::utf8_error};
+use crate::core::omni::{errors::ConvertError, errors::utf8_error};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-/// Reads plain UTF-8 one line at a time, keeping LF, CRLF and any initial BOM.
-/// The last line is returned even if it does not end with a line break.
-///
-/// Memory grows with the longest line, not with the file size. Errors stop
-/// iteration; an invalid UTF-8 line reports its original byte offset.
 pub fn read_txt_lines<R: BufRead>(
     mut source: R,
 ) -> impl Iterator<Item = Result<String, ConvertError>> {

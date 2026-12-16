@@ -1,31 +1,74 @@
-//! Lightweight PDF value representation used by the parser API.
-
-/// Lightweight PDF metadata returned by the parser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PdfValue {
-    /// Summary information about a parsed PDF document.
     Document {
-        /// The parsed PDF version as `(major, minor)`.
         version: (u8, u8),
-        /// The number of active pages in the page tree.
         page_count: usize,
     },
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum PdfContent {
+    Text(PdfTextRun),
+    Rectangle {
+        x: f64,
+        y: f64,
+        width: f32,
+        height: f32,
+        color: PdfColor,
+    },
+    Image(PdfImageRef),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PdfTextRun {
+    pub text: String,
+    pub encoded: Vec<u8>,
+    pub font: PdfFontRef,
+    pub size: f32,
+    pub x: f64,
+    pub y: f64,
+    pub color: PdfColor,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PdfColor {
+    pub red: f32,
+    pub green: f32,
+    pub blue: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PdfFontRef {
+    pub resource: String,
+    pub family: String,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PdfImageRef {
+    pub resource: String,
+    pub matrix: [f64; 6],
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PdfPageContent {
+    pub contents: Vec<PdfContent>,
+    pub width: f32,
+    pub height: f32,
+}
+
 impl PdfValue {
-    /// Returns `true` when the value represents a document summary.
     pub fn is_document(&self) -> bool {
         matches!(self, PdfValue::Document { .. })
     }
 
-    /// Returns the parsed PDF version tuple `(major, minor)`.
     pub fn version(&self) -> (u8, u8) {
         match self {
             PdfValue::Document { version, .. } => *version,
         }
     }
 
-    /// Returns the active page count.
     pub fn page_count(&self) -> usize {
         match self {
             PdfValue::Document { page_count, .. } => *page_count,

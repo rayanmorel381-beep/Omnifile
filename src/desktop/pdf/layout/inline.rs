@@ -43,8 +43,12 @@ pub(super) fn paragraph(
                     ..base
                 },
             ),
-            Span::Link { text, .. } => (
-                text.as_str(),
+            Span::Link { text, url } => (
+                if text.is_empty() {
+                    url.as_str()
+                } else {
+                    text.as_str()
+                },
                 Style {
                     color: "0.10 0.30 0.61",
                     ..base

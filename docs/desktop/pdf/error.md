@@ -1,6 +1,6 @@
 # PDF — Error
 
-[Rust source](../../../src/desktop/pdf/error.rs) · [Feature profiles](../../FEATURES.md)
+[Rust source](../../../src/core/omni/errors.rs) · [Feature profiles](../../FEATURES.md)
 
 The `pdf` feature is included in `desktop` and `full`.
 

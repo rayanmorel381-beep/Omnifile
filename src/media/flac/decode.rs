@@ -9,7 +9,6 @@ use crate::api::ConvertError;
 
 pub(crate) const MAX_SAMPLES: usize = 16 * 1024 * 1024;
 
-/// Decodes a native, fixed-configuration FLAC stream into signed interleaved PCM.
 pub fn decode_flac(input: &[u8]) -> Result<FlacAudio, ConvertError> {
     if input.len() > 128 * 1024 * 1024 {
         return Err(bad("input exceeds 128 MiB"));
@@ -125,29 +124,4 @@ pub(crate) fn parse_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
         number("bits_per_sample", audio.bits_per_sample.into()),
         ("samples".into(), OmniValue::Array(samples)),
     ]))
-}
-
-#[cfg(feature = "wav")]
-pub(crate) fn to_wave(input: &[u8]) -> Result<Vec<u8>, ConvertError> {
-    let audio = decode_flac(input)?;
-    if audio.channels > 2 || !matches!(audio.bits_per_sample, 8 | 16 | 24 | 32) {
-        return Err(bad(
-            "WAVE conversion requires mono or stereo 8/16/24/32-bit PCM",
-        ));
-    }
-    let width = usize::from(audio.bits_per_sample / 8);
-    let mut pcm = Vec::with_capacity(audio.samples.len() * width);
-    for sample in audio.samples {
-        if width == 1 {
-            pcm.push((sample + 128) as u8);
-        } else {
-            pcm.extend_from_slice(&sample.to_le_bytes()[..width]);
-        }
-    }
-    crate::media::wave::write_wav(&crate::media::wave::Wave {
-        channels: audio.channels.into(),
-        sample_rate: audio.sample_rate,
-        bits_per_sample: audio.bits_per_sample.into(),
-        pcm: &pcm,
-    })
 }

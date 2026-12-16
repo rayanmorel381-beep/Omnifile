@@ -1,5 +1,3 @@
-//! PDF structure, objects, cross-references, and validation.
-
 mod document;
 pub(super) mod lexer;
 pub(super) mod objects;

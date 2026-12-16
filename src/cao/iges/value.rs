@@ -1,6 +1,5 @@
 use crate::core::omni::geometry::GeometryDocument;
 
-/// Native bytes of a IGES container and geometry decoded by the supported subset.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IgesDocument {
     pub(super) bytes: Vec<u8>,

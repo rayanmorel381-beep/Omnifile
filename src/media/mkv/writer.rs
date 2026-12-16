@@ -4,7 +4,7 @@ use super::parser::{DEFAULT_SCALE, INFO_SCHEMA};
 use super::{blocks, tracks};
 use crate::api::OmniValue;
 
-fn write_header() -> Result<Vec<u8>> {
+fn write_header(doctype: &str) -> Result<Vec<u8>> {
     let mut head = Vec::new();
     for (id, value) in [
         (0x4286, 1),
@@ -16,14 +16,13 @@ fn write_header() -> Result<Vec<u8>> {
     ] {
         put_uint(id, value, &mut head)?;
     }
-    element(0x4282, b"matroska", &mut head)?;
+    element(0x4282, doctype.as_bytes(), &mut head)?;
     let mut out = Vec::new();
     element(EBML, &head, &mut out)?;
     Ok(out)
 }
 
 fn write_info(info: &[(String, OmniValue)]) -> Result<Vec<u8>> {
-    // Limit allocation to known fields and use valid muxing/writing app defaults.
     let mut normalized = Vec::new();
     for &(_, name, _) in INFO_SCHEMA {
         if let Some(v) = get(info, name) {
@@ -51,13 +50,16 @@ fn write_info(info: &[(String, OmniValue)]) -> Result<Vec<u8>> {
     write(INFO_SCHEMA, &normalized)
 }
 
-/// Builds a new EBML segment from tracks and timestamped packets.
 pub(crate) fn write_omni(value: &OmniValue) -> Result<Vec<u8>> {
+    write_as(value, "matroska")
+}
+
+pub(in crate::media) fn write_as(value: &OmniValue, doctype: &str) -> Result<Vec<u8>> {
     let root = value
         .as_map()
         .ok_or_else(|| shape("objet Matroska attendu"))?;
-    if get(root, "container").and_then(OmniValue::as_str) != Some("matroska") {
-        return Err(shape("container = matroska attendu"));
+    if get(root, "container").and_then(OmniValue::as_str) != Some(doctype) {
+        return Err(shape("DocType inattendu pour le conteneur demandé"));
     }
     let info = get(root, "info")
         .and_then(OmniValue::as_map)
@@ -73,7 +75,7 @@ pub(crate) fn write_omni(value: &OmniValue) -> Result<Vec<u8>> {
     let (descriptions, numbers) = tracks::write(descriptions)?;
     element(TRACKS, &descriptions, &mut segment)?;
     blocks::write(packets, &numbers, &mut segment)?;
-    let mut out = write_header()?;
+    let mut out = write_header(doctype)?;
     element(SEGMENT, &segment, &mut out)?;
     Ok(out)
 }

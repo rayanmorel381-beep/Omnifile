@@ -22,7 +22,6 @@ const CELL_STYLES: &str = r#"<office:automatic-styles>
  <style:style style:name="odsPercent" style:family="table-cell" style:data-style-name="odPercent"/>
 </office:automatic-styles>"#;
 
-/// Serializes a workbook into a standard OpenDocument Spreadsheet ZIP package.
 pub(crate) fn write(value: &OmniValue) -> Result<Vec<u8>, ConvertError> {
     let sheets = sheets(value)?;
     let mut xml = format!(

@@ -1,3 +1,5 @@
+#![cfg(feature = "json")]
+
 use omnifile::desktop::json::pretty_json;
 
 #[test]

@@ -1,5 +1,3 @@
-//! Native OpenDocument Spreadsheet package and workbook support.
-
 mod cell;
 mod encode;
 mod formula;

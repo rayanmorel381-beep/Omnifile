@@ -17,3 +17,11 @@ the samples, not the original compressed byte stream.
 
 [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html)
 · [Decoder](../../../src/media/flac/decode.rs) · [Writer](../../../src/media/flac/writer.rs)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Decoder](decoder.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/flac_codec.rs).

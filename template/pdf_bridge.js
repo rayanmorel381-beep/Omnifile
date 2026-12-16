@@ -1,4 +1,3 @@
-// The standalone HTML never claims to convert PDF without the native runtime.
 const omniPdf = {
   file: null,
   result: null,

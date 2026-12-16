@@ -15,7 +15,6 @@ impl Huffman {
         }
         const INVALID: ExchangeError = ExchangeError::Invalid("invalid JPEG Huffman prefix table");
         let ranges = Ranges::new(counts).ok_or(INVALID)?;
-        // JPEG reserves the all-one code for byte-alignment padding.
         if (1..=16).any(|d| ranges.first[d] + u32::from(counts[d]) == 1 << d) {
             return Err(INVALID);
         }

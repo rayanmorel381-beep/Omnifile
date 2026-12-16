@@ -74,7 +74,7 @@ fn write_block(w: &mut BitWriter, coeff: &[i32; 64], pred: &mut i32) {
             continue;
         }
         while run >= 16 {
-            w.bits(1, 8); // ZRL
+            w.bits(1, 8);
             run -= 16;
         }
         let size = category(value);
@@ -84,7 +84,7 @@ fn write_block(w: &mut BitWriter, coeff: &[i32; 64], pred: &mut i32) {
         run = 0;
     }
     if run != 0 {
-        w.bits(0, 8); // EOB
+        w.bits(0, 8);
     }
 }
 
@@ -110,7 +110,6 @@ fn write_frame(out: &mut Vec<u8>, width: u16, height: u16, components: u8) {
 }
 
 fn write_huffman(out: &mut Vec<u8>) {
-    // All DC codes are 4 bits. AC reserves two 8-bit codes for EOB/ZRL.
     let mut dc = [0; 16];
     dc[3] = 12;
     let mut table = vec![0];

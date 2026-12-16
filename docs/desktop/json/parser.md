@@ -89,3 +89,14 @@ let value = JsonParser::new(bytes)
 JsonParser validates the document; JsonValue does not own all children. See [owned JSON documents](document.md).
 
 Use `parse_json_with_limits(bytes, limits)` for a one-off limit override. Use `parse_json_with_max_depth(bytes, depth)` for a depth-only override.
+
+## Shared grammar
+
+Validation, the borrowed root view, owned documents and Omni use the same
+lexer and structure parser. Document and strict validation compare decoded
+keys, so an escaped spelling does not evade duplicate-key checks.
+The ordinary Omni route retains the existing allow-duplicates policy.
+The Omni number model preserves signed 64-bit integers exactly and rejects
+integer literals outside that range instead of silently turning them into
+floats. Decimal/exponent input is represented as finite IEEE 754 f64;
+use the owned JSON document API for exact literal spelling or larger integers.

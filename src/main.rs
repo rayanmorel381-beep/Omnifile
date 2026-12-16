@@ -1,9 +1,5 @@
-//! Command-line and local browser runtime for Omnifile.
-//!
-//! This binary can convert files, preview results, and launch the interactive
-//! local HTML viewer used by the project.
-
-mod runtime;
+#[cfg(feature = "http")]
+mod web;
 
 use omnifile::api::{Format, convert};
 use std::env;
@@ -68,7 +64,7 @@ fn run() -> Result<(), String> {
         let addr = listener.local_addr().map_err(|e| e.to_string())?;
         let page = render_page("Omnifile", "", "", Format::Json, Format::Json);
         println!("http://{addr}");
-        runtime::serve(listener, &page);
+        serve_http(listener, &page)?;
         return Ok(());
     }
 
@@ -88,18 +84,17 @@ fn run() -> Result<(), String> {
     };
     let request = parse_cli(&args)?;
     let output_bytes = convert_request(&request, languages.as_deref())?;
+    #[cfg(feature = "json")]
     let output_bytes = if request.to == Format::Json && !compact {
         omnifile::desktop::json::pretty_json(&output_bytes)
             .map_err(|error| format!("cannot format JSON output: {:?}", error.kind))?
     } else {
         output_bytes
     };
+    let append_newline = request.to.is_text() && request.to != Format::Txt && !request.to.is_code();
     if !should_launch_browser() || request.to.is_binary() {
-        write_stdout_with_newline(
-            &output_bytes,
-            request.to.is_text() && request.to != Format::Txt,
-        )
-        .map_err(|e| format!("cannot write output: {e}"))?;
+        write_stdout_with_newline(&output_bytes, append_newline)
+            .map_err(|e| format!("cannot write output: {e}"))?;
         return Ok(());
     }
 
@@ -126,14 +121,26 @@ fn run() -> Result<(), String> {
 
     if !try_open_browser(&addr) {
         eprintln!("browser launch unavailable; printing converted output instead.");
-        write_stdout_with_newline(output.as_bytes(), request.to != Format::Txt)
+        write_stdout_with_newline(output.as_bytes(), append_newline)
             .map_err(|e| format!("cannot write output: {e}"))?;
         return Ok(());
     }
 
-    runtime::serve(listener, &page);
+    serve_http(listener, &page)?;
     eprintln!("omnifile runtime stopped.");
     Ok(())
+}
+
+#[cfg(feature = "http")]
+fn serve_http(listener: TcpListener, page: &str) -> Result<(), String> {
+    let addr = listener.local_addr().map_err(|error| error.to_string())?;
+    omnifile::network::http::serve_with_route(listener, page, |request| web::route(request, addr));
+    Ok(())
+}
+
+#[cfg(not(feature = "http"))]
+fn serve_http(_listener: TcpListener, _page: &str) -> Result<(), String> {
+    Err("HTTP serving requires the http feature".to_owned())
 }
 
 #[cfg(feature = "txt")]
@@ -287,7 +294,7 @@ fn render_page(title: &str, input: &str, output: &str, from: Format, to: Format)
         escape_js(output),
         format_to_id(from),
         format_to_id(to),
-        cfg!(feature = "pdf"),
+        cfg!(all(feature = "http", feature = "pdf")),
     );
 
     match load_template() {

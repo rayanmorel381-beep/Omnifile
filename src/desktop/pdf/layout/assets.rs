@@ -37,13 +37,11 @@ fn u16_at(bytes: &[u8], i: usize) -> Option<u16> {
     Some(u16::from_be_bytes(bytes.get(i..i + 2)?.try_into().ok()?))
 }
 
-/// A locally provided JPEG and the external image identifier it resolves.
 pub struct PdfImageAsset<'a> {
     pub source: &'a str,
     pub jpeg: &'a [u8],
 }
 
-/// Fits a positive-sized image into the available area without stretching it.
 pub(super) fn fit_image(w: f32, h: f32, max_w: f32, max_h: f32, max_scale: f32) -> (f32, f32) {
     let scale = max_scale.min(max_w / w).min(max_h / h);
     (w * scale, h * scale)

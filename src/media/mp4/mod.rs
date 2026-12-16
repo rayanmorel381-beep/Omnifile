@@ -1,5 +1,4 @@
-mod codec;
-mod error;
+pub(super) mod codec;
 mod interchange;
 mod lexer;
 mod parser;

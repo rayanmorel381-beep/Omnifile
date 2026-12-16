@@ -1,6 +1,3 @@
-//! Low-level cursor utilities for scanning PDF bytes.
-
-/// Byte cursor used by the lightweight PDF parser.
 #[derive(Clone)]
 pub struct Cursor<'a> {
     bytes: &'a [u8],
@@ -8,44 +5,36 @@ pub struct Cursor<'a> {
 }
 
 impl<'a> Cursor<'a> {
-    /// Creates a new cursor positioned at the start of the byte stream.
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    /// Returns the current byte offset.
     pub const fn position(&self) -> usize {
         self.pos
     }
 
-    /// Returns the original byte slice being scanned.
     pub const fn bytes(&self) -> &'a [u8] {
         self.bytes
     }
 
-    /// Returns `true` when the cursor has reached the end of the PDF bytes.
     pub const fn is_eof(&self) -> bool {
         self.pos >= self.bytes.len()
     }
 
-    /// Peeks the current byte without consuming it.
     pub fn peek(&self) -> Option<u8> {
         self.bytes.get(self.pos).copied()
     }
 
-    /// Advances by up to `n` bytes, saturating at end-of-input.
     pub fn advance(&mut self, n: usize) {
         self.pos = core::cmp::min(self.pos.saturating_add(n), self.bytes.len());
     }
 
-    /// Consumes and returns the next byte.
     pub fn next(&mut self) -> Option<u8> {
         let b = self.peek()?;
         self.pos += 1;
         Some(b)
     }
 
-    /// Skips whitespace and comment runs that are insignificant to structural parsing.
     pub fn skip_whitespace(&mut self) {
         while let Some(b) = self.peek() {
             match b {
@@ -64,7 +53,6 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    /// Returns `true` when the remaining input begins with `prefix`.
     pub fn starts_with(&self, prefix: &[u8]) -> bool {
         self.bytes
             .get(self.pos..)

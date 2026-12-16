@@ -176,9 +176,9 @@ These types are useful when the caller wants format-specific semantics instead o
 This is the serializer / renderer for the format.
 It converts native or normalized structures back into text or bytes.
 
-### `error.rs`
+### Centralized diagnostics: `src/core/omni/errors.rs`
 
-This contains the format-specific diagnostic types:
+Format modules use Omni errors directly. When a format needs more precise diagnostic types, they are defined in the same central module:
 
 - error kinds
 - byte/line/column positioning helpers
@@ -298,10 +298,10 @@ If you want to understand intended behavior, these tests are often the fastest p
 |---|---|
 | Understand the public API | `src/api.rs`, `ReadMe.md`, `docs/core/api.md` |
 | Understand conversion flow | `src/core/omni/parser.rs`, `src/core/omni/value.rs`, `src/core/omni/writter.rs` |
-| Understand a specific format parser | `src/<family>/<format>/parser.rs`, then `lexer.rs`, `value.rs`, `writer.rs`, `error.rs` |
+| Understand a specific format parser | `src/<family>/<format>/parser.rs`, then `lexer.rs`, `value.rs`, `writer.rs` |
 | Understand validation rules | `src/<family>/<format>/parser.rs`, `src/<family>/<format>/lints.rs`, `tests/<format>.rs` |
 | Understand CLI/browser behavior | `src/main.rs`, `template/template.html` |
-| Audit error handling | `src/core/omni/errors.rs`, `src/<family>/<format>/error.rs` |
+| Audit error handling | `src/core/omni/errors.rs` |
 
 ---
 

@@ -21,24 +21,22 @@ struct MemberHeader {
 }
 
 fn common(out: &mut Vec<u8>, header: &MemberHeader) {
-    short(out, 20); // ZIP version needed
+    short(out, 20);
     short(out, if header.ascii { 0 } else { 0x0800 });
     short(out, header.method);
-    short(out, 0); // DOS time
-    short(out, 33); // 1980-01-01
+    short(out, 0);
+    short(out, 33);
     long(out, header.crc);
     long(out, header.compressed);
     long(out, header.size);
     short(out, header.name_len);
-    short(out, 0); // extra length
+    short(out, 0);
 }
 
-/// Writes named, uncompressed ZIP members in caller order, without filesystem access.
 pub fn write_stored_zip(files: &[(&str, &[u8])]) -> Result<Vec<u8>, ZipError> {
     write_zip(files, false)
 }
 
-/// Writes ZIP members using DEFLATE where it reduces their size.
 pub fn write_deflated_zip(files: &[(&str, &[u8])]) -> Result<Vec<u8>, ZipError> {
     write_zip(files, true)
 }
@@ -87,10 +85,10 @@ fn write_zip(files: &[(&str, &[u8])], compress: bool) -> Result<Vec<u8>, ZipErro
         central.extend_from_slice(b"PK\x01\x02");
         short(&mut central, 20);
         common(&mut central, &header);
-        short(&mut central, 0); // comment length
-        short(&mut central, 0); // disk
-        short(&mut central, 0); // internal attributes
-        long(&mut central, 0); // external attributes
+        short(&mut central, 0);
+        short(&mut central, 0);
+        short(&mut central, 0);
+        long(&mut central, 0);
         long(&mut central, pos);
         central.extend_from_slice(name.as_bytes());
     }

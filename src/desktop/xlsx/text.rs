@@ -1,4 +1,3 @@
-//! SpreadsheetML uses UTF-16 _xHHHH_ escapes in string-valued fields.
 use super::value::{bad, children, tag, text};
 use crate::core::omni::{errors::ConvertError, value::OmniValue};
 use std::fmt::Write as _;

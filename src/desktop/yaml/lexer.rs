@@ -1,8 +1,5 @@
-//! Line-based scanning helpers for YAML documents.
+use crate::core::omni::errors::{YamlError, YamlErrorKind};
 
-use super::error::{YamlError, YamlErrorKind};
-
-/// Significant YAML line with indentation and original byte offset.
 #[derive(Clone, Copy)]
 pub struct YamlLine<'a> {
     pub indent: usize,
@@ -10,7 +7,6 @@ pub struct YamlLine<'a> {
     pub offset: usize,
 }
 
-/// Line cursor that skips comments and document markers while scanning YAML.
 pub struct LineCursor<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -18,7 +14,6 @@ pub struct LineCursor<'a> {
 }
 
 impl<'a> LineCursor<'a> {
-    /// Creates a new line cursor over the YAML document.
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             bytes,
@@ -27,12 +22,10 @@ impl<'a> LineCursor<'a> {
         }
     }
 
-    /// Returns the current byte offset.
     pub const fn position(&self) -> usize {
         self.pos
     }
 
-    /// Peeks the next significant YAML line without consuming it.
     pub fn peek(&self) -> Result<Option<YamlLine<'a>>, YamlError> {
         match self.inline {
             Some(line) => Ok(Some(line)),
@@ -44,7 +37,6 @@ impl<'a> LineCursor<'a> {
         self.inline = Some(line);
     }
 
-    /// Consumes and returns the next significant YAML line.
     pub fn next(&mut self) -> Result<Option<YamlLine<'a>>, YamlError> {
         if let Some(line) = self.inline.take() {
             return Ok(Some(line));

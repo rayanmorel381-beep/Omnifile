@@ -1,4 +1,3 @@
-/// Opaque bytes of a GLB container, not a decoded mesh.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlbDocument {
     pub(super) bytes: Vec<u8>,

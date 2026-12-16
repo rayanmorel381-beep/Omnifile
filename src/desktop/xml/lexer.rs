@@ -1,59 +1,47 @@
-//! Low-level cursor primitives for scanning XML input.
+use crate::core::omni::errors::{XmlError, XmlErrorKind};
 
-use super::error::{XmlError, XmlErrorKind};
-
-/// Byte cursor used by the XML parser for token-level scanning.
 pub struct Cursor<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> Cursor<'a> {
-    /// Creates a new cursor positioned at the start of the XML input.
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    /// Returns the current byte offset.
     pub const fn position(&self) -> usize {
         self.pos
     }
 
-    /// Returns `true` when no more bytes are available.
     pub const fn is_eof(&self) -> bool {
         self.pos >= self.bytes.len()
     }
 
-    /// Peeks the current byte without consuming it.
     pub fn peek(&self) -> Option<u8> {
         self.bytes.get(self.pos).copied()
     }
 
-    /// Peeks a byte at `offset` from the current position.
     pub fn peek_at(&self, offset: usize) -> Option<u8> {
         self.bytes.get(self.pos + offset).copied()
     }
 
-    /// Advances by up to `n` bytes, saturating at end-of-input.
     pub fn advance(&mut self, n: usize) {
         self.pos = core::cmp::min(self.pos.saturating_add(n), self.bytes.len());
     }
 
-    /// Consumes XML-significant ASCII whitespace between tokens.
     pub fn skip_whitespace(&mut self) {
         while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
             self.pos += 1;
         }
     }
 
-    /// Returns `true` when the remaining input starts with `needle`.
     pub fn starts_with(&self, needle: &[u8]) -> bool {
         self.bytes
             .get(self.pos..)
             .is_some_and(|s| s.starts_with(needle))
     }
 
-    /// Reads an XML name according to the simplified parser rules.
     pub fn read_name(&mut self) -> Result<&'a str, XmlError> {
         let start = self.pos;
         match self.peek() {
@@ -73,7 +61,6 @@ impl<'a> Cursor<'a> {
             .map_err(|_| XmlError::new(XmlErrorKind::InvalidUtf8, start))
     }
 
-    /// Reads a quoted XML attribute value.
     pub fn read_attr_value(&mut self) -> Result<&'a str, XmlError> {
         let start_pos = self.pos;
         let quote = self
@@ -109,7 +96,6 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    /// Reads character data until the next `<` delimiter.
     pub fn read_text_until_lt(&mut self) -> Result<&'a str, XmlError> {
         let start = self.pos;
         while !matches!(self.peek(), Some(b'<') | None) {
@@ -119,7 +105,6 @@ impl<'a> Cursor<'a> {
             .map_err(|_| XmlError::new(XmlErrorKind::InvalidUtf8, start))
     }
 
-    /// Consumes `expected` or returns a structured XML error.
     pub fn expect(&mut self, expected: u8) -> Result<(), XmlError> {
         match self.peek() {
             Some(b) if b == expected => {
@@ -131,7 +116,6 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    /// Consumes a fixed byte string from the current position.
     pub fn expect_str(&mut self, s: &[u8]) -> Result<(), XmlError> {
         for &b in s {
             self.expect(b)?;
@@ -139,7 +123,6 @@ impl<'a> Cursor<'a> {
         Ok(())
     }
 
-    /// Consumes `expected` if present and reports success as a boolean.
     pub fn try_consume(&mut self, expected: u8) -> bool {
         if self.peek() == Some(expected) {
             self.pos += 1;

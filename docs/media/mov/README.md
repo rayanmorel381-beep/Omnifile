@@ -2,16 +2,18 @@
 
 Cargo feature: mov. See [feature profiles](../../FEATURES.md).
 
-## What the code does
+## Native reader and writer
 
-Checks for `ftyp` at the first box and preserves the byte stream.
+Native modern, unfragmented QuickTime files with the qt file-type brand. The shared ISO BMFF reader validates track metadata, sample layout and chunk bounds; the writer rebases offsets and re-emits encoded packets.
 
-## How to use it
+## Omni API and CLI
 
-The pass-through routines are crate-internal. The shared format registry recognizes the name, but there is no public codec or CLI conversion.
+Use api::parse_bytes(Format::Mov, bytes) for validation and an editable
+Omni value, then api::format_bytes(Format::Mov, &value) to emit a file.
+The CLI can export to JSON and rebuild the supported profile from that JSON.
 
-## Limits
+## Model and limits
 
-Does not inspect tracks or convert containers. Some valid MOV layouts do not start with this box and are outside the current subset.
+Representation: container=mov, boxes, tracks. Boxes are authoritative. Legacy brandless QuickTime, compressed movie headers, external data references and fragmentation are rejected. No video or audio transcoding.
 
 [Source module](../../../src/media/mov/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)

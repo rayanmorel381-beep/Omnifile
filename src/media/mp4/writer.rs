@@ -1,6 +1,6 @@
-use super::error::invalid;
 use super::value::{Atom, Body, MAX_INPUT};
 use crate::api::ConvertError;
+use crate::core::omni::errors::invalid_mp4 as invalid;
 
 pub(super) fn write(atoms: &[Atom]) -> Result<Vec<u8>, ConvertError> {
     super::track::read(atoms)?;

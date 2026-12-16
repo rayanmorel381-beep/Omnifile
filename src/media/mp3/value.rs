@@ -13,6 +13,5 @@ pub(super) struct Stream<'a> {
 #[derive(Debug)]
 pub(super) struct Frame<'a> {
     pub(super) header: Header,
-    // Preserve CRC, side information, main data and ancillary bits as encoded.
     pub(super) payload: &'a [u8],
 }

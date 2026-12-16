@@ -1,7 +1,7 @@
-use super::error::invalid;
-use super::lexer::{Boxes, be32, count};
+use super::lexer::{BoxView, Boxes, be32, count};
 use super::value::{Atom, Body, MAX_ENTRIES};
 use crate::api::ConvertError;
+use crate::core::omni::errors::invalid_mp4 as invalid;
 
 pub(super) fn validate(
     table: &Atom,
@@ -97,7 +97,10 @@ fn codecs(input: &[u8], refs: usize) -> Result<Vec<[u8; 4]>, ConvertError> {
     let declared = be32(input, 4)? as usize;
     let mut boxes = Boxes::new(&input[8..]);
     let mut result = Vec::new();
-    while let Some((kind, _, bytes)) = boxes.next()? {
+    while let Some(BoxView {
+        kind, data: bytes, ..
+    }) = boxes.next()?
+    {
         if result.len() >= declared
             || result.len() >= MAX_ENTRIES
             || matches!(&kind, b"encv" | b"enca" | b"encs")

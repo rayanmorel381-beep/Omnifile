@@ -1,27 +1,18 @@
-//! Markdown block parser implementation and validation logic.
-
-use super::error::{MdError, MdErrorKind};
 use super::inline::{MdInline, parse_inline};
 use super::lexer::{LineCursor, MdLine};
 use super::value::MdNode;
+use crate::core::omni::errors::{MdError, MdErrorKind};
 
-/// Default maximum nesting depth accepted by the Markdown parser.
 pub const DEFAULT_MAX_MD_DEPTH: usize = 64;
 
-/// Resource limits used to bound Markdown parsing on large or adversarial input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MdLimits {
-    /// Maximum nesting depth allowed for nested block structures.
     pub max_depth: usize,
-    /// Maximum allowed length for a single source line.
     pub max_line_len: usize,
-    /// Maximum number of items allowed in a single list.
     pub max_list_len: usize,
-    /// Maximum total node count accepted during the parse.
     pub max_node_count: usize,
 }
 
-/// Conservative default limits for Markdown parsing and validation.
 pub const DEFAULT_MD_LIMITS: MdLimits = MdLimits {
     max_depth: DEFAULT_MAX_MD_DEPTH,
     max_line_len: 64 * 1024,
@@ -29,7 +20,6 @@ pub const DEFAULT_MD_LIMITS: MdLimits = MdLimits {
     max_node_count: 128 * 1024,
 };
 
-/// Stateful Markdown parser configured through [`MdLimits`].
 pub struct MdParser<'a> {
     cursor: LineCursor<'a>,
     limits: MdLimits,
@@ -37,7 +27,6 @@ pub struct MdParser<'a> {
 }
 
 impl<'a> MdParser<'a> {
-    /// Creates a parser with [`DEFAULT_MD_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: LineCursor::new(bytes),
@@ -46,25 +35,21 @@ impl<'a> MdParser<'a> {
         }
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: MdLimits) -> Self {
         self.limits = limits;
         self
     }
 
-    /// Overrides only the maximum nested block depth.
     pub const fn max_depth(mut self, max_depth: usize) -> Self {
         self.limits.max_depth = max_depth;
         self
     }
 
-    /// Parses the Markdown document into a format-specific AST.
     pub fn parse(mut self) -> Result<MdNode, MdError> {
         let children = self.parse_blocks(0)?;
         Ok(MdNode::Document { children })
     }
 
-    /// Validates Markdown structure without retaining the resulting AST.
     pub fn validate(mut self) -> Result<(), MdError> {
         self.parse_blocks(0)?;
         Ok(())
@@ -479,23 +464,19 @@ fn split_table_row(trimmed: &str) -> Vec<String> {
     inner.split('|').map(|s| s.trim().to_owned()).collect()
 }
 
-/// Parses Markdown input using [`DEFAULT_MD_LIMITS`].
 pub fn parse_md(bytes: &[u8]) -> Result<MdNode, MdError> {
     MdParser::new(bytes).parse()
 }
 
-/// Performs fast Markdown validation without keeping the parsed AST.
 pub fn validate_md(bytes: &[u8]) -> Result<(), MdError> {
     MdParser::new(bytes).validate()
 }
 
-/// Reads and parses a Markdown file from disk.
 pub fn parse_md_file(path: &std::path::Path) -> Result<MdNode, MdError> {
     let bytes = std::fs::read(path).map_err(|_| MdError::new(MdErrorKind::IoError, 0))?;
     parse_md(&bytes)
 }
 
-/// Performs stricter Markdown validation, including extra heading and table rules.
 pub fn strict_validate_md(bytes: &[u8]) -> Result<(), MdError> {
     MdParser::new(bytes).validate()?;
     let text =
@@ -575,23 +556,19 @@ fn offset_for_line(text: &str, target_line: usize) -> usize {
 }
 
 impl<'a> MdParser<'a> {
-    /// Alias for setting the parser’s resource limits.
     pub const fn with_limits(self, limits: MdLimits) -> Self {
         self.limits(limits)
     }
 
-    /// Alias for overriding the nesting limit.
     pub const fn with_max_depth(self, max_depth: usize) -> Self {
         self.max_depth(max_depth)
     }
 }
 
-/// Parses Markdown with explicit resource limits.
 pub fn parse_md_with_limits(bytes: &[u8], limits: MdLimits) -> Result<MdNode, MdError> {
     MdParser::new(bytes).with_limits(limits).parse()
 }
 
-/// Parses Markdown with a caller-provided maximum nesting depth.
 pub fn parse_md_with_max_depth(bytes: &[u8], max_depth: usize) -> Result<MdNode, MdError> {
     MdParser::new(bytes).with_max_depth(max_depth).parse()
 }
@@ -600,10 +577,6 @@ use crate::core::omni::errors::ConvertError;
 use crate::core::omni::value::OmniValue;
 
 pub(crate) fn parse_markdown_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
-    crate::desktop::markdown::validate_md(input).map_err(|error| {
-        let pos = error.line_column(input);
-        ConvertError::parse(format!("{:?} at {}:{}", error.kind, pos.line, pos.column))
-    })?;
     let node = crate::desktop::markdown::parser::MdParser::new(input)
         .limits(crate::desktop::markdown::parser::DEFAULT_MD_LIMITS)
         .parse()
@@ -713,18 +686,6 @@ fn markdown_inline_text(spans: &[MdInline]) -> String {
     out
 }
 
-/// Extracts convention-based Markdown metadata when present in the document.
-///
-/// # Examples
-///
-/// ```rust
-/// use omnifile::api::markdown_metadata;
-///
-/// let md = br#"**Domains:** billing"#;
-/// let meta = markdown_metadata(md)?.expect("metadata expected");
-/// assert_eq!(meta.domains.as_deref(), Some("billing"));
-/// # Ok::<(), omnifile::api::ConvertError>(())
-/// ```
 pub fn markdown_metadata(
     input: &[u8],
 ) -> Result<Option<crate::desktop::markdown::MdMeta>, ConvertError> {
@@ -733,24 +694,6 @@ pub fn markdown_metadata(
     Ok(node.metadata())
 }
 
-/// Extracts second-level Markdown sections together with their flattened body text.
-///
-/// # Examples
-///
-/// ```rust
-/// use omnifile::api::markdown_sections;
-///
-/// let md = br#"## Intro
-/// Hello
-///
-/// ## Details
-/// More text"#;
-/// let sections = markdown_sections(md)?;
-///
-/// assert_eq!(sections.len(), 1);
-/// assert!(sections[0].0.contains("Intro"));
-/// # Ok::<(), omnifile::api::ConvertError>(())
-/// ```
 pub fn markdown_sections(input: &[u8]) -> Result<Vec<(String, Vec<String>)>, ConvertError> {
     let node = crate::desktop::markdown::parse_md(input)
         .map_err(|e| ConvertError::parse(format!("{:?}", e.kind)))?;
@@ -765,34 +708,12 @@ pub fn markdown_sections(input: &[u8]) -> Result<Vec<(String, Vec<String>)>, Con
     Ok(sections)
 }
 
-/// Flattens a Markdown document into human-readable plain text.
-///
-/// # Examples
-///
-/// ```rust
-/// use omnifile::api::markdown_text;
-///
-/// let text = markdown_text(b"# Title\n\nHello **world**")?;
-/// assert!(text.contains("Title"));
-/// assert!(text.contains("world"));
-/// # Ok::<(), omnifile::api::ConvertError>(())
-/// ```
 pub fn markdown_text(input: &[u8]) -> Result<String, ConvertError> {
     let node = crate::desktop::markdown::parse_md(input)
         .map_err(|e| ConvertError::parse(format!("{:?}", e.kind)))?;
     Ok(node.text_content())
 }
 
-/// Validates Markdown inline syntax without parsing a full block-level document.
-///
-/// # Examples
-///
-/// ```rust
-/// use omnifile::api::validate_inline_markdown;
-///
-/// validate_inline_markdown("**bold** and `code`")?;
-/// # Ok::<(), omnifile::api::ConvertError>(())
-/// ```
 pub fn validate_inline_markdown(input: &str) -> Result<(), ConvertError> {
     crate::desktop::markdown::validate_inline(input, 0)
         .map_err(|e| ConvertError::parse(format!("{:?}", e.kind)))
@@ -826,8 +747,8 @@ pub(crate) fn parse_rich_source(input: &[u8]) -> Result<MdNode, ConvertError> {
     })
 }
 
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::utf8_error;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let text = core::str::from_utf8(input).map_err(|e| utf8_error(Format::Markdown, input, e))?;
     validate_markdown_omni(text.as_bytes())?;

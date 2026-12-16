@@ -1,23 +1,15 @@
-//! CSV parser implementation and resource-limiting controls.
-
-use super::error::{CsvError, CsvErrorKind};
 use super::lexer::Cursor;
 use super::value::CsvValue;
+use crate::core::omni::errors::{CsvError, CsvErrorKind};
 
-/// Resource limits used to bound CSV parsing on large or untrusted input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CsvLimits {
-    /// Maximum number of rows accepted in the input.
     pub max_rows: usize,
-    /// Maximum number of columns accepted per row.
     pub max_columns: usize,
-    /// Maximum length allowed for a single field.
     pub max_field_len: usize,
-    /// Maximum total number of table-related nodes accepted during parsing.
     pub max_node_count: usize,
 }
 
-/// Conservative default limits for CSV parsing and validation.
 pub const DEFAULT_CSV_LIMITS: CsvLimits = CsvLimits {
     max_rows: 1_000_000,
     max_columns: 16_384,
@@ -25,7 +17,6 @@ pub const DEFAULT_CSV_LIMITS: CsvLimits = CsvLimits {
     max_node_count: 2_000_000,
 };
 
-/// Stateful zero-copy CSV parser configured through [`CsvLimits`].
 pub struct CsvParser<'a> {
     cursor: Cursor<'a>,
     limits: CsvLimits,
@@ -34,7 +25,6 @@ pub struct CsvParser<'a> {
 }
 
 impl<'a> CsvParser<'a> {
-    /// Creates a parser with [`DEFAULT_CSV_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -44,7 +34,6 @@ impl<'a> CsvParser<'a> {
         }
     }
 
-    /// Replaces the active parser limits.
     pub const fn limits(mut self, limits: CsvLimits) -> Self {
         self.limits = limits;
         self
@@ -54,18 +43,15 @@ impl<'a> CsvParser<'a> {
         self.limits(limits)
     }
 
-    /// Parses the full CSV document and returns a top-level [`CsvValue`].
     pub fn parse(mut self) -> Result<CsvValue<'a>, CsvError> {
         self.parse_all()?;
         Ok(CsvValue::Table)
     }
 
-    /// Validates the input without retaining parsed field values.
     pub fn validate(mut self) -> Result<(), CsvError> {
         self.parse_all()
     }
 
-    /// Reads the next CSV record with the same limits as full validation.
     pub fn next_record(&mut self) -> Result<Option<Vec<String>>, CsvError> {
         if self.cursor.is_eof() {
             return Ok(None);
@@ -233,7 +219,6 @@ impl<'a> CsvParser<'a> {
     }
 }
 
-/// Parses CSV input using [`DEFAULT_CSV_LIMITS`].
 pub fn parse_csv(bytes: &[u8]) -> Result<CsvValue<'_>, CsvError> {
     CsvParser::new(bytes).parse()
 }
@@ -242,18 +227,15 @@ pub fn parse_csv_with_limits(bytes: &[u8], limits: CsvLimits) -> Result<CsvValue
     CsvParser::new(bytes).with_limits(limits).parse()
 }
 
-/// Performs fast CSV validation without materializing the result tree.
 pub fn validate_csv(bytes: &[u8]) -> Result<(), CsvError> {
     CsvParser::new(bytes).validate()
 }
 
-/// Reads and validates a CSV file from disk.
 pub fn validate_csv_file(path: &std::path::Path) -> Result<(), CsvError> {
     let bytes = std::fs::read(path).map_err(|_| CsvError::new(CsvErrorKind::IoError, 0))?;
     validate_csv(&bytes)
 }
 
-/// Performs stricter CSV validation, including header and column-count checks.
 pub fn strict_validate_csv(bytes: &[u8]) -> Result<(), CsvError> {
     validate_csv(bytes)?;
 
@@ -448,7 +430,6 @@ fn csv_row_column_counts(bytes: &[u8]) -> Result<Vec<(usize, usize)>, CsvError> 
     Ok(rows)
 }
 
-/// Extracts lightweight tags from the first row of a CSV text input.
 pub fn csv_field_tags(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let root = CsvValue::Table;
@@ -502,9 +483,9 @@ pub(crate) fn validate_csv_omni(input: &[u8]) -> Result<(), ConvertError> {
     })
 }
 
+use crate::core::omni::errors::parse_error_with_context;
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::parse_error_with_context;
-use crate::core::omni::parser::utf8_error;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let text = core::str::from_utf8(input).map_err(|e| utf8_error(Format::Csv, input, e))?;
     crate::desktop::csv::parse_csv(input).map_err(|e| {

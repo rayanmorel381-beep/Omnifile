@@ -15,3 +15,9 @@ Use `api::parse_bytes(Format::Step, bytes)` for an OmniValue model or `omnifile 
 The reader caps inputs at 32 MiB and point counts at 250,000. It does not reconstruct solids, trimmed surfaces, assembly transforms, or a full STEP model. There is no JSON-to-STEP writer.
 
 [Source module](../../../src/cao/step/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)

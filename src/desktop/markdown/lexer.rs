@@ -1,8 +1,5 @@
-//! Line-based scanning helpers for Markdown documents.
+use crate::core::omni::errors::{MdError, MdErrorKind};
 
-use super::error::{MdError, MdErrorKind};
-
-/// Single Markdown source line with its original indentation and offset.
 #[derive(Clone, Copy)]
 pub struct MdLine<'a> {
     pub content: &'a str,
@@ -10,24 +7,20 @@ pub struct MdLine<'a> {
     pub indent: usize,
 }
 
-/// Line cursor used by the Markdown block parser.
 pub struct LineCursor<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> LineCursor<'a> {
-    /// Creates a new line cursor over the Markdown source bytes.
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    /// Returns the current byte offset.
     pub const fn position(&self) -> usize {
         self.pos
     }
 
-    /// Peeks the current logical line without advancing the cursor.
     pub fn peek_line(&self) -> Result<Option<MdLine<'a>>, MdError> {
         if self.pos >= self.bytes.len() {
             return Ok(None);
@@ -50,7 +43,6 @@ impl<'a> LineCursor<'a> {
         }))
     }
 
-    /// Advances to the next physical line in the source document.
     pub fn advance_line(&mut self) {
         let line_end = find_line_end(self.bytes, self.pos);
         self.pos = if line_end < self.bytes.len() {

@@ -1,0 +1,1 @@
+Generated C parser and matching header from [lefp/tree-sitter-opencl](https://github.com/lefp/tree-sitter-opencl/tree/8e1d24a57066b3cd1bb9685bbc1ca9de5c1b78fb), revision 8e1d24a57066b3cd1bb9685bbc1ca9de5c1b78fb. MIT; see LICENSE. Built only with the opencl feature.

@@ -41,7 +41,6 @@ impl Flow {
     }
 
     pub fn reserve(&mut self, height: f32) {
-        // Keep oversized content on the first page rather than emitting a blank page.
         if self.y - height < BOTTOM && self.y < TOP {
             self.pages.push(Vec::new());
             self.y = TOP;

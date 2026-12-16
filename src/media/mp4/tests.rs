@@ -23,6 +23,14 @@ fn wrap(kind: &[u8; 4], children: &[Vec<u8>]) -> Vec<u8> {
 }
 
 fn fixture(chunk_size: u32) -> Vec<u8> {
+    fixture_with_offsets(chunk_size, 1, |start| table(b"stco", &[0, 1, start]))
+}
+
+fn fixture_with_offsets(
+    chunk_size: u32,
+    chunks: u32,
+    offsets: impl FnOnce(u32) -> Vec<u8>,
+) -> Vec<u8> {
     let ftyp = atom(b"ftyp", b"isom\0\0\0\0isom");
     let payload = atom(b"mdat", &[0xaa, 0xbb, 0xcc, 0xdd]);
     let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1];
@@ -31,10 +39,10 @@ fn fixture(chunk_size: u32) -> Vec<u8> {
         b"stbl",
         &[
             atom(b"stsd", &stsd),
-            table(b"stts", &[0, 1, 1, 1000]),
-            table(b"stsz", &[0, chunk_size, 1]),
+            table(b"stts", &[0, 1, chunks, 1000 / chunks]),
+            table(b"stsz", &[0, chunk_size, chunks]),
             table(b"stsc", &[0, 1, 1, 1, 1]),
-            table(b"stco", &[0, 1, (ftyp.len() + 8) as u32]),
+            offsets((ftyp.len() + 8) as u32),
         ],
     );
     let mut dref = vec![0, 0, 0, 0, 0, 0, 0, 1];
@@ -56,18 +64,21 @@ fn fixture(chunk_size: u32) -> Vec<u8> {
 }
 
 pub(super) fn put_movie_first(value: &mut V) {
-    if let V::Map(fields) = value {
-        if let (_, V::Array(boxes)) = fields.iter_mut().find(|(k, _)| k == "boxes").unwrap() {
-            let at = boxes
-                .iter()
-                .position(|v| {
-                    super::interchange::field(v, "type").unwrap().as_str() == Some("6d6f6f76")
-                })
-                .unwrap();
-            let movie = boxes.remove(at);
-            boxes.insert(1, movie);
-            return;
-        }
+    if let V::Map(fields) = value
+        && let Some(V::Array(boxes)) = fields
+            .iter_mut()
+            .find(|entry| entry.0 == "boxes")
+            .map(|entry| &mut entry.1)
+    {
+        let at = boxes
+            .iter()
+            .position(|v| {
+                super::interchange::field(v, "type").unwrap().as_str() == Some("6d6f6f76")
+            })
+            .unwrap();
+        let movie = boxes.remove(at);
+        boxes.insert(1, movie);
+        return;
     }
     panic!("expected movie interchange structure");
 }
@@ -94,12 +105,18 @@ fn rejects_truncated_boxes_fragmented_and_out_of_bounds_chunks() {
 }
 
 #[test]
-#[ignore = "external FFmpeg integration, requires explicit paths"]
-fn verify_real_file() {
-    let input = std::fs::read(std::env::var("OMNIFILE_MP4_INPUT").unwrap()).unwrap();
+fn relocates_two_chunks_with_64_bit_offsets() {
+    let input = fixture_with_offsets(2, 2, |start| {
+        table(b"co64", &[0, 2, 0, start, 0, start + 2])
+    });
     let mut value = parse_omni(&input).unwrap();
     put_movie_first(&mut value);
     let output = write_omni(&value).unwrap();
     assert_eq!(parse_omni(&output).unwrap(), value);
-    std::fs::write(std::env::var("OMNIFILE_MP4_OUTPUT").unwrap(), &output).unwrap();
+    let table_start = output.windows(4).position(|kind| kind == b"co64").unwrap() + 12;
+    let first = super::lexer::be64(&output, table_start).unwrap() as usize;
+    let second = super::lexer::be64(&output, table_start + 8).unwrap() as usize;
+    assert_eq!(&output[first - 4..first], b"mdat");
+    assert_eq!(&output[first..second], &[0xaa, 0xbb]);
+    assert_eq!(&output[second..], &[0xcc, 0xdd]);
 }

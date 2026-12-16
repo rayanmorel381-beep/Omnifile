@@ -20,3 +20,13 @@ An image is limited to 32,768 pixels per side, 16,777,216 pixels total, and
 
 See the [PNG specification](https://www.w3.org/TR/png/) and
 [Cargo features](../../FEATURES.md).
+
+## Implementation modules
+
+- [Lexer](lexer.md)
+- [Parser](parser.md)
+- [Scanline filters](filter.md)
+- [Writer](writer.md)
+- [Byte and pixel API](codec.md)
+
+[Related tests](../../../tests/png_codec.rs).

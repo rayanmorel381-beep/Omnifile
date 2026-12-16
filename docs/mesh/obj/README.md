@@ -15,3 +15,11 @@ Use `omnifile::mesh::obj::{read, write}` for native geometry, or `omnifile model
 The input cap is 32 MiB. Concave polygons are not robustly triangulated, MTL files are not loaded, and the vertex table is not a complete mesh representation. Shared JSON-to-OBJ writing is not available.
 
 [Source module](../../../src/mesh/obj/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/geometry_exports.rs).

@@ -72,7 +72,7 @@ fn sheet_rows(
                 return Err(bad("row limit exceeded"));
             }
             if row.is_empty() {
-                *blanks += repeat; // Trailing style-only rows do not inflate the value tree.
+                *blanks += repeat;
                 continue;
             }
             let bytes: usize = row.iter().map(text_size).sum();

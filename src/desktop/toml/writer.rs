@@ -1,6 +1,3 @@
-//! TOML serialization helpers and writer-side node definitions.
-
-/// Writer-side TOML node representation used by the serializer.
 pub enum TomlNode<'a> {
     String(&'a str),
     Integer(i64),
@@ -10,7 +7,6 @@ pub enum TomlNode<'a> {
     Table(Vec<(&'a str, TomlNode<'a>)>),
 }
 
-/// Serializes a TOML table description into textual TOML.
 pub fn write_toml(table: &[(&str, TomlNode)]) -> String {
     let mut out = String::new();
     write_table_entries(&mut out, table, &[]);
@@ -174,7 +170,6 @@ pub fn push_toml_str(out: &mut String, key: &str, value: &str) {
     out.push_str(&write_toml(&[(key, TomlNode::String(value))]));
 }
 
-/// Writes a numeric TOML lexeme, or nothing if the lexeme is not numeric.
 pub fn push_toml_num(out: &mut String, key: &str, value: &str) {
     let lexeme = value.trim();
     if lexeme.contains(['\r', '\n', '#']) || lexeme.is_empty() {

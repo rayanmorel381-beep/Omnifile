@@ -22,6 +22,12 @@ pub mod pdml;
 pub mod toml;
 #[cfg(feature = "tsv")]
 pub mod tsv;
+#[cfg(any(
+    feature = "txt",
+    feature = "html",
+    feature = "markdown",
+    feature = "pdf"
+))]
 pub(crate) mod txt;
 #[cfg(feature = "xlsx")]
 pub(crate) mod xlsx;

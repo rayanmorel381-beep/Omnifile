@@ -15,3 +15,9 @@ Use `api::parse_bytes(Format::Iges, bytes)` or `omnifile model.igs iges json > m
 Inputs are limited to 32 MiB. This is not a full IGES interpreter: it does not reconstruct curves, surfaces, transformations or assemblies. No shared IGES generation is available.
 
 [Source module](../../../src/cao/iges/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)

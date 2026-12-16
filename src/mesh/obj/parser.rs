@@ -4,7 +4,6 @@ use crate::core::omni::{
     geometry::{GeometryDocument, MeshTopology, Unit, Vertex},
 };
 
-/// Reads OBJ positions, face corners, normals and UVs, retaining object/group boundaries.
 pub fn read(input: &[u8]) -> ExchangeResult<GeometryDocument> {
     if input.len() > 32 * 1024 * 1024 {
         return Err(ExchangeError::Invalid("OBJ exceeds 32 MiB"));

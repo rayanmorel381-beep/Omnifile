@@ -1,77 +1,47 @@
-//! Markdown AST nodes and metadata helpers.
-
 use super::inline::MdInline;
 
-/// Optional metadata extracted from a Markdown document header.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MdMeta {
-    /// Optional domain summary extracted from metadata-like paragraphs.
     pub domains: Option<String>,
-    /// Optional element summary extracted from metadata-like paragraphs.
     pub elements: Option<String>,
-    /// Optional variable/system summary extracted from metadata-like paragraphs.
     pub variables: Option<String>,
-    /// Any additional metadata key/value pairs that did not match the common fields.
     pub extra: Vec<(String, String)>,
 }
 
-/// Format-specific Markdown abstract syntax tree node.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MdNode {
-    /// Whole Markdown document containing top-level block nodes.
     Document {
-        /// Top-level block children in source order.
         children: Vec<MdNode>,
     },
-    /// ATX-style heading such as `# Title`.
     Heading {
-        /// Heading level from 1 to 6.
         level: u8,
-        /// Human-readable heading text.
         text: String,
     },
-    /// Standard paragraph containing inline spans.
     Paragraph {
-        /// Inline spans parsed from the paragraph body.
         spans: Vec<MdInline>,
     },
-    /// Ordered or unordered list.
     List {
-        /// Whether the list is ordered (`true`) or unordered (`false`).
         ordered: bool,
-        /// Child list items.
         items: Vec<MdNode>,
     },
-    /// Single list item containing inline children.
     ListItem {
-        /// Inline content for the list item.
         children: Vec<MdInline>,
     },
-    /// Fenced code block.
     CodeBlock {
-        /// Optional language hint from the fence info string.
         lang: Option<String>,
-        /// Raw code-block contents.
         content: String,
     },
-    /// Horizontal rule / thematic break.
     ThematicBreak,
-    /// Block quote containing nested block nodes.
     BlockQuote {
-        /// Nested block children inside the quote.
         children: Vec<MdNode>,
     },
-    /// Simple Markdown table.
     Table {
-        /// Header row cells.
         headers: Vec<String>,
-        /// Table body rows.
         rows: Vec<Vec<String>>,
     },
 }
 
 impl MdNode {
-    /// Iterates over level-2 sections in a document together with their bodies.
     pub fn sections(&self) -> impl Iterator<Item = (&MdNode, &[MdNode])> {
         let children = match self {
             MdNode::Document { children } => children.as_slice(),
@@ -80,7 +50,6 @@ impl MdNode {
         SectionIter { children, pos: 0 }
     }
 
-    /// Extracts convention-based metadata paragraphs from the document.
     pub fn metadata(&self) -> Option<MdMeta> {
         let children = match self {
             MdNode::Document { children } => children.as_slice(),
@@ -119,7 +88,6 @@ impl MdNode {
         if found { Some(meta) } else { None }
     }
 
-    /// Flattens the Markdown tree into human-readable plain text.
     pub fn text_content(&self) -> String {
         let mut out = String::new();
         collect_text(self, &mut out);
@@ -212,7 +180,6 @@ fn extract_meta_value(spans: &[MdInline], _key: &str) -> Option<String> {
     if value.is_empty() { None } else { Some(value) }
 }
 
-/// Iterator over second-level Markdown sections inside a document.
 pub struct SectionIter<'a> {
     children: &'a [MdNode],
     pos: usize,
@@ -263,9 +230,9 @@ pub(crate) fn to_formatted_text(node: MdNode) -> Block {
         MdNode::ListItem { children } => Block::ListItem {
             children: children.into_iter().map(span).collect(),
         },
-        MdNode::CodeBlock { content, .. } => Block::CodeBlock { content },
+        MdNode::CodeBlock { content, .. } => Block::Code { content },
         MdNode::ThematicBreak => Block::ThematicBreak,
-        MdNode::BlockQuote { children } => Block::BlockQuote {
+        MdNode::BlockQuote { children } => Block::Quote {
             children: children.into_iter().map(to_formatted_text).collect(),
         },
         MdNode::Table { headers, rows } => Block::Table { headers, rows },

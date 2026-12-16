@@ -1,5 +1,3 @@
-//! OpenDocument Text package reading and writing.
-
 mod inline;
 mod parser;
 mod reader;

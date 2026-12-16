@@ -28,7 +28,6 @@ pub(super) fn child<'a>(node: &'a OmniValue, name: &str) -> Option<&'a OmniValue
     children(node).iter().find(|node| tag(node) == name)
 }
 
-// Convert XML prefixes to known ODF namespace names before interpreting content.
 pub(super) fn normalize(node: &mut OmniValue) {
     visit(node, &mut Vec::new());
 }

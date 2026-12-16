@@ -19,8 +19,11 @@ pub(super) const HEADER_SCHEMA: Schema = &[
     (0x42F3, "max_size_length", Uint),
 ];
 
-/// Parses actual EBML structure, leaving elementary codec packets encoded.
-pub(crate) fn parse_omni(mut input: &[u8]) -> Result<OmniValue> {
+pub(crate) fn parse_omni(input: &[u8]) -> Result<OmniValue> {
+    parse_as(input, "matroska")
+}
+
+pub(in crate::media) fn parse_as(mut input: &[u8], doctype: &str) -> Result<OmniValue> {
     if input.len() > MAX_FILE {
         return Err(invalid("fichier trop grand"));
     }
@@ -29,8 +32,8 @@ pub(crate) fn parse_omni(mut input: &[u8]) -> Result<OmniValue> {
         return Err(invalid("en-tête EBML absent"));
     }
     let header = read(header.data, HEADER_SCHEMA)?;
-    if get(&header, "doctype").and_then(OmniValue::as_str) != Some("matroska") {
-        return Err(invalid("DocType matroska attendu"));
+    if get(&header, "doctype").and_then(OmniValue::as_str) != Some(doctype) {
+        return Err(invalid("DocType inattendu pour le conteneur demandé"));
     }
     if int(&header, "ebml_read_version").unwrap_or(1) > 1
         || int(&header, "doctype_read_version").unwrap_or(1) > 4
@@ -91,7 +94,7 @@ pub(crate) fn parse_omni(mut input: &[u8]) -> Result<OmniValue> {
         }
     }
     Ok(OmniValue::Map(Object::from([
-        ("container".to_owned(), OmniValue::String("matroska".into())),
+        ("container".to_owned(), OmniValue::String(doctype.into())),
         ("info".to_owned(), OmniValue::Map(info)),
         ("tracks".to_owned(), OmniValue::Array(tracks)),
         ("packets".to_owned(), OmniValue::Array(packets)),

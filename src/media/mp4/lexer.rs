@@ -1,5 +1,5 @@
-use super::error::invalid;
 use crate::api::ConvertError;
+use crate::core::omni::errors::invalid_mp4 as invalid;
 
 pub(super) fn be32(data: &[u8], at: usize) -> Result<u32, ConvertError> {
     Ok(u32::from_be_bytes(four(data, at)?))
@@ -29,6 +29,12 @@ pub(super) fn count(data: &[u8], at: usize, width: usize) -> Result<usize, Conve
     Ok(n)
 }
 
+pub(super) struct BoxView<'a> {
+    pub kind: [u8; 4],
+    pub start: usize,
+    pub data: &'a [u8],
+}
+
 pub(super) struct Boxes<'a> {
     pub offset: usize,
     bytes: &'a [u8],
@@ -39,7 +45,7 @@ impl<'a> Boxes<'a> {
         Self { offset: 0, bytes }
     }
 
-    pub fn next(&mut self) -> Result<Option<([u8; 4], usize, &'a [u8])>, ConvertError> {
+    pub fn next(&mut self) -> Result<Option<BoxView<'a>>, ConvertError> {
         let start = self.offset;
         let rem = &self.bytes[start..];
         if rem.is_empty() {
@@ -58,6 +64,10 @@ impl<'a> Boxes<'a> {
             return Err(invalid("invalid box length"));
         }
         self.offset += size;
-        Ok(Some((kind, start + head, &rem[head..size])))
+        Ok(Some(BoxView {
+            kind,
+            start: start + head,
+            data: &rem[head..size],
+        }))
     }
 }

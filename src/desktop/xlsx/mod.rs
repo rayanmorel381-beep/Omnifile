@@ -1,5 +1,3 @@
-//! Native workbook support for SpreadsheetML packages.
-
 mod cell;
 mod input;
 mod package;

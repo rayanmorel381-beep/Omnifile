@@ -60,7 +60,7 @@ jobs:
           else
             rustup toolchain install "$TOOLCHAIN" --profile minimal --target "$TARGET"
           fi
-      - name: Build library and check CLI
+      - name: Build library and check CLI (portable features)
         shell: bash
         run: |
           set -euo pipefail
@@ -68,8 +68,9 @@ jobs:
           if [[ "$SOURCE_STD" == "true" ]]; then
             extra+=(-Zbuild-std=std,panic_abort)
           fi
-          cargo +"$TOOLCHAIN" build "${extra[@]}" --locked --all-features --lib --target "$TARGET"
-          cargo +"$TOOLCHAIN" check "${extra[@]}" --locked --all-features --bin omnifile --target "$TARGET"
+          portable=desktop,cad,media,mesh,mao
+          cargo +"$TOOLCHAIN" build "${extra[@]}" --locked --no-default-features --features "$portable" --lib --target "$TARGET"
+          cargo +"$TOOLCHAIN" check "${extra[@]}" --locked --no-default-features --features "$portable" --bin omnifile --target "$TARGET"
 
   native:
     name: Native tests ${{ matrix.runner }}

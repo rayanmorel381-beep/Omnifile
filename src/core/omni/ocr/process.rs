@@ -26,7 +26,7 @@ pub(crate) fn run(
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
 
-    let result = thread::scope(|scope| {
+    thread::scope(|scope| {
         let write = scope.spawn(move || stdin.write_all(input));
         let read = scope.spawn(move || read_limited(stdout, limit));
         let diagnostics = scope.spawn(move || read_limited(stderr, 64 * 1024));
@@ -66,8 +66,7 @@ pub(crate) fn run(
         }
         sent.map_err(|e| format!("cannot send input to {tool}: {e}"))?;
         bytes.map_err(|e| format!("cannot read {tool} output: {e}"))
-    });
-    result
+    })
 }
 
 fn read_limited(reader: impl Read, limit: u64) -> std::io::Result<Vec<u8>> {

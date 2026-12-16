@@ -15,3 +15,11 @@ The shared API supports DXF-to-JSON; DXF-to-CSV/TSV exports vertices as rows. Bo
 No binary DXF, curved entities, blocks, dimensions, or preservation of drawing metadata. Shared DXF output is not wired.
 
 [Source module](../../../src/cao/dxf/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Lexer](lexer.md)
+- [Parser](parser.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/geometry_exports.rs).

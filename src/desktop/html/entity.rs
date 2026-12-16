@@ -1,12 +1,6 @@
-//! HTML entity validation helpers.
-
-use super::error::{HtmlError, HtmlErrorKind};
 use super::lexer::Cursor;
+use crate::core::omni::errors::{HtmlError, HtmlErrorKind};
 
-/// Validates an HTML character reference starting at `&`.
-///
-/// Both named entities and numeric references are accepted, and malformed
-/// sequences are reported at the opening ampersand for stable diagnostics.
 pub fn validate_entity(cursor: &mut Cursor<'_>) -> Result<(), HtmlError> {
     let start = cursor.position();
     cursor.advance(1);

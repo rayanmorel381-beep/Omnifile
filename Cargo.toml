@@ -2,12 +2,16 @@
 name = "omnifile"
 version = "0.0.1"
 edition = "2024"
-description = "Zero-dependency parsers for CSV, HTML, INI, JSON, Markdown, TOML, XML and YAML"
+description = "Multi-format parsing and conversion with optional source-code grammars"
 readme = "ReadMe.md"
-include = [
-    "*.md",
-    "docs/**/*.md",
-    "License",
+exclude = [
+    "/src/**",
+    "/.github/**",
+    "/docs/**",
+    "/ComingSoon.md",
+    "/Contributing",
+    "/Omnifile.html",
+    "/tests/fixtures/**/*.md",
 ]
 license = "MIT"
 documentation = "https://docs.rs/omnifile"
@@ -15,9 +19,6 @@ homepage = "https://github.com/rayanmorel381-beep/Omnifile"
 repository = "https://github.com/rayanmorel381-beep/Omnifile"
 keywords = ["parser", "json", "xml", "yaml", "toml"]
 categories = ["parser-implementations", "encoding", "text-processing"]
-
-[package.metadata]
-comingsoon = "ComingSoon.md"
 
 [lib]
 name = "omnifile"
@@ -29,9 +30,8 @@ path = "src/main.rs"
 
 [features]
 default = ["desktop"]
-full = ["cad", "desktop", "media", "mesh", "mao"]
+full = ["cad", "code", "desktop", "media", "mesh", "mao", "network"]
 
-# CAD / CAO
 cad = [
     "brep",
     "dxf",
@@ -45,7 +45,22 @@ iges = []
 parasolid = []
 step = []
 
-# Desktop
+code = ["c", "cobol", "cpp", "cuda", "java", "javascript", "opencl", "python", "ruby", "rust", "sql", "swift", "tsql", "typescript"]
+c = ["dep:tree-sitter", "dep:tree-sitter-c"]
+cobol = ["dep:tree-sitter", "dep:arborium-cobol"]
+cpp = ["dep:tree-sitter", "dep:tree-sitter-cpp"]
+cuda = ["dep:tree-sitter", "dep:tree-sitter-cuda"]
+java = ["dep:tree-sitter", "dep:tree-sitter-java"]
+javascript = ["dep:tree-sitter", "dep:tree-sitter-javascript"]
+opencl = ["dep:tree-sitter", "dep:cc", "dep:tree-sitter-language"]
+python = ["dep:tree-sitter", "dep:tree-sitter-python"]
+ruby = ["dep:tree-sitter", "dep:tree-sitter-ruby"]
+rust = ["dep:tree-sitter", "dep:tree-sitter-rust"]
+sql = ["dep:tree-sitter", "dep:tree-sitter-sequel"]
+swift = ["dep:tree-sitter", "dep:tree-sitter-swift"]
+tsql = ["dep:tree-sitter", "dep:tree-sitter-tsql"]
+typescript = ["dep:tree-sitter", "dep:tree-sitter-typescript"]
+
 desktop = [
     "csv",
     "docx",
@@ -67,23 +82,22 @@ desktop = [
 ]
 csv = []
 docx = ["xml", "zip"]
-html = []
+html = ["markdown"]
 ini = []
 json = []
 markdown = []
 ods = ["xml", "zip"]
 odt = ["xml", "zip"]
-pdf = []
-pdml = []
+pdf = ["markdown"]
+pdml = ["xml"]
 toml = []
 tsv = []
-txt = []
+txt = ["csv"]
 xlsx = ["xml", "zip"]
 xml = []
-yaml = []
+yaml = ["json"]
 zip = []
 
-# Media
 media = [
     "aac",
     "aiff",
@@ -107,21 +121,20 @@ aac = []
 aiff = []
 flac = []
 jpeg = []
-m4a = []
+m4a = ["mp4"]
 mkv = []
-mov = []
+mov = ["mp4"]
 mp3 = []
 mp4 = []
 ogg = []
-opus = []
+opus = ["ogg"]
 png = []
-svg = []
+svg = ["xml"]
 tiff = []
 wav = []
-webm = []
+webm = ["mkv"]
 webp = []
 
-# Mesh
 mesh = [
     "fbx",
     "glb",
@@ -132,14 +145,13 @@ mesh = [
     "three_mf",
 ]
 fbx = []
-glb = []
-gltf = []
+glb = ["json"]
+gltf = ["glb"]
 obj = []
 ply = []
 stl = []
 three_mf = ["zip"]
 
-# Music production / MAO
 mao = [
     "ableton",
     "cubase",
@@ -153,14 +165,52 @@ mao = [
     "sample",
     "stems",
 ]
-ableton = []
-cubase = []
-flstudio = []
-logic = []
-midi = []
-musicxml = []
-preset = []
+ableton = ["project"]
+cubase = ["project"]
+flstudio = ["project"]
+logic = ["project"]
+midi = ["project"]
+musicxml = ["project"]
+preset = ["project"]
 project = []
-reaper = []
-sample = []
-stems = []
+reaper = ["project"]
+sample = ["project"]
+stems = ["project"]
+
+network = ["arp", "dns", "har", "http", "icmp", "ipv4", "ipv6", "netflow", "pcap", "pcapng", "tcp", "udp", "websocket"]
+arp = []
+ipv4 = []
+ipv6 = []
+icmp = []
+udp = []
+tcp = []
+dns = []
+har = []
+http = []
+netflow = []
+pcap = []
+pcapng = []
+websocket = []
+
+[dependencies]
+tree-sitter = { version = "0.25.10", optional = true }
+tree-sitter-language = { version = "0.1", optional = true }
+tree-sitter-c = { version = "0.24", optional = true }
+arborium-cobol = { version = "2.18.2", optional = true }
+tree-sitter-cpp = { version = "0.23", optional = true }
+tree-sitter-cuda = { version = "0.21", optional = true }
+tree-sitter-java = { version = "0.23", optional = true }
+tree-sitter-javascript = { version = "0.25", optional = true }
+tree-sitter-python = { version = "0.25", optional = true }
+tree-sitter-ruby = { version = "0.23", optional = true }
+tree-sitter-rust = { version = "0.24", optional = true }
+tree-sitter-sequel = { version = "0.3", optional = true }
+tree-sitter-swift = { version = "0.7", optional = true }
+tree-sitter-tsql = { version = "0.1", optional = true }
+tree-sitter-typescript = { version = "0.23", optional = true }
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[dev-dependencies]
+omnifile = { path = ".", default-features = false, features = ["full"] }

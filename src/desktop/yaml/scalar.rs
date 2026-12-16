@@ -1,12 +1,6 @@
-//! YAML scalar classification and parsing helpers.
-
-use super::error::{YamlError, YamlErrorKind};
 use super::value::YamlValue;
+use crate::core::omni::errors::{YamlError, YamlErrorKind};
 
-/// Classifies and parses a scalar YAML token into a [`YamlValue`].
-///
-/// This helper recognizes nulls, booleans, quoted strings, and plain numeric
-/// scalars while rejecting prefixes that imply unsupported advanced YAML features.
 pub fn parse_scalar<'a>(raw: &'a str, offset: usize) -> Result<YamlValue<'a>, YamlError> {
     let text = raw.trim();
     if text.is_empty() {

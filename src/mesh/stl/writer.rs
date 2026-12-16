@@ -18,7 +18,6 @@ fn validate(triangles: &[StlTriangle]) -> Result<(), ConvertError> {
     Ok(())
 }
 
-/// Writes text STL without reducing numeric precision.
 pub fn write_stl_ascii(triangles: &[StlTriangle]) -> Result<String, ConvertError> {
     validate(triangles)?;
     let mut out = String::from("solid omnifile\n");
@@ -37,7 +36,6 @@ pub fn write_stl_ascii(triangles: &[StlTriangle]) -> Result<String, ConvertError
     Ok(out)
 }
 
-/// Writes binary STL, encoding coordinates as f32 as required by the format.
 pub fn write_stl_binary(triangles: &[StlTriangle]) -> Result<Vec<u8>, ConvertError> {
     validate(triangles)?;
     let mut out = vec![0u8; 80];
@@ -95,7 +93,7 @@ pub(crate) fn write_omni(value: &OmniValue) -> Result<Vec<u8>, ConvertError> {
             }
             return write_stl_binary(&triangles);
         }
-        return write_stl_ascii(&triangles).map(String::into_bytes);
+        write_stl_ascii(&triangles).map(String::into_bytes)
     }
 }
 

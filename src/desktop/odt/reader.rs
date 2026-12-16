@@ -9,7 +9,6 @@ use super::{
     xml::{attr, children, tag},
 };
 
-/// Reads document blocks in order and exposes their plain-text rendering.
 pub(crate) fn read(input: &[u8]) -> Result<OmniValue, ConvertError> {
     let (doc, global_styles) = document(input)?;
     let styles = Styles::collect(&doc, global_styles.as_ref());

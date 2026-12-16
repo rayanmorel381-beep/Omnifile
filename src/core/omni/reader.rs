@@ -1,9 +1,3 @@
-//! Format-neutral input plumbing.
-//!
-//! This module owns only the boundary between an `Read`/filesystem source and
-//! the byte-oriented Omni parser. Format-specific decoding stays in the
-//! format modules and is selected by `core::omni::codec`.
-
 use super::{errors::ConvertError, format::Format, parser, value::OmniValue};
 use std::io::Read;
 use std::path::Path;
@@ -28,14 +22,10 @@ pub(crate) fn read_file(format: Format, path: &Path) -> Result<OmniValue, Conver
     parser::parse_bytes(format, &bytes)
 }
 
-pub(crate) fn read_file_bytes(path: &Path) -> Result<Vec<u8>, ConvertError> {
-    std::fs::read(path).map_err(|error| ConvertError::parse(error.to_string()))
-}
-
 #[cfg(feature = "pdf")]
 fn pdf_error(
     input: &[u8],
-    error: crate::desktop::pdf::error::PdfError,
+    error: crate::core::omni::errors::PdfError,
 ) -> super::errors::ConvertError {
     let pos = error.line_column(input);
     super::errors::ConvertError::parse(format!("{:?} at {}:{}", error.kind, pos.line, pos.column))

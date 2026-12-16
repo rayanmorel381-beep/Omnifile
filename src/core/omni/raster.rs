@@ -1,8 +1,5 @@
-//! Shared two-dimensional image pixels, independent of the file codec.
-
 use super::errors::{ExchangeError, ExchangeResult};
 
-/// An 8-bit RGBA image with tightly packed, row-major pixels.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raster {
     pub width: u32,
@@ -41,15 +38,19 @@ const JSON_PIXEL_BYTES: usize = 2 * 1024 * 1024;
 const CHUNK: usize = 2048;
 
 pub(super) fn handles(format: Format) -> bool {
-    match format {
-        Format::Png => cfg!(feature = "png"),
-        Format::Jpeg => cfg!(feature = "jpeg"),
-        Format::Webp => cfg!(feature = "webp"),
-        _ => false,
-    }
+    [
+        #[cfg(feature = "png")]
+        Format::Png,
+        #[cfg(feature = "jpeg")]
+        Format::Jpeg,
+        #[cfg(feature = "webp")]
+        Format::Webp,
+        #[cfg(feature = "tiff")]
+        Format::Tiff,
+    ]
+    .contains(&format)
 }
 
-/// Decodes a supported raster file to straight RGBA pixels.
 pub fn decode_image(format: Format, input: &[u8]) -> Result<Raster, ConvertError> {
     let image = match format {
         #[cfg(feature = "png")]
@@ -58,6 +59,8 @@ pub fn decode_image(format: Format, input: &[u8]) -> Result<Raster, ConvertError
         Format::Jpeg => crate::media::jpeg::decode(input),
         #[cfg(feature = "webp")]
         Format::Webp => crate::media::webp::decode(input),
+        #[cfg(feature = "tiff")]
+        Format::Tiff => crate::media::tiff::decode(input),
         _ => return Err(super::format::unavailable(format, "image read")),
     }
     .map_err(|error| ConvertError::parse(error.to_string()))?;
@@ -67,7 +70,6 @@ pub fn decode_image(format: Format, input: &[u8]) -> Result<Raster, ConvertError
     Ok(image)
 }
 
-/// Encodes straight RGBA pixels using the selected native codec.
 pub fn encode_image(format: Format, image: &Raster) -> Result<Vec<u8>, ConvertError> {
     image
         .validate()
@@ -79,6 +81,8 @@ pub fn encode_image(format: Format, image: &Raster) -> Result<Vec<u8>, ConvertEr
         Format::Jpeg => crate::media::jpeg::encode(image),
         #[cfg(feature = "webp")]
         Format::Webp => crate::media::webp::encode(image),
+        #[cfg(feature = "tiff")]
+        Format::Tiff => crate::media::tiff::encode(image),
         _ => return Err(super::format::unavailable(format, "image write")),
     }
     .map_err(|error| ConvertError::structure(error.to_string()))

@@ -1,7 +1,7 @@
 #[cfg(feature = "brep")]
 pub mod brep;
 #[cfg(feature = "dxf")]
-pub(crate) mod dxf;
+pub mod dxf;
 #[cfg(feature = "iges")]
 pub mod iges;
 #[cfg(feature = "parasolid")]

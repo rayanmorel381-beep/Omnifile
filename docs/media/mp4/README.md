@@ -25,3 +25,12 @@ This is not an audio/video decoder, encoder, or cross-codec transcoder.
 
 References: [MP4 Registration Authority: boxes](https://mp4ra.org/registered-types/boxes)
 and [Apple: using sample atoms](https://developer.apple.com/documentation/quicktime-file-format/using_sample_atoms).
+
+## Implementation modules
+
+- [Lexer](lexer.md)
+- [Parser](parser.md)
+- [Writer](writer.md)
+- [Omni exchange](interchange.md)
+
+[Related tests](../../../src/media/mp4/tests.rs).

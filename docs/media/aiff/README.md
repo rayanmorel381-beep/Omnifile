@@ -20,3 +20,11 @@ contains `audio_format` (`aiff-pcm`), `channels`, `sample_rate`, `bits_per_sampl
 and floating-point PCM are not supported even if the filename is recognized.
 
 [Source](../../../src/media/aiff/mod.rs) · [Codec tests](../../../tests/aiff_codec.rs)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/aiff_codec.rs).

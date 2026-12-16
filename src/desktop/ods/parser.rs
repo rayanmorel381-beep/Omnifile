@@ -8,7 +8,6 @@ use crate::{
     desktop::{xml::parser::parse_package_xml, zip::ZipArchive},
 };
 
-/// Reads an OpenDocument Spreadsheet without extracting files to disk.
 pub(crate) fn read(input: &[u8]) -> Result<OmniValue, ConvertError> {
     let archive = ZipArchive::open(input)?;
     if archive.read("mimetype", 128)? != MIME.as_bytes() {

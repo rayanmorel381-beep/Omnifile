@@ -1,27 +1,17 @@
-//! TOML parser implementation, nesting checks, and strict validation rules.
-
-use super::error::{TomlError, TomlErrorKind};
 use super::lexer::Cursor;
 use super::value::TomlValue;
+use crate::core::omni::errors::{TomlError, TomlErrorKind};
 
-/// Resource limits used to bound TOML parsing on large or adversarial input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TomlLimits {
-    /// Maximum allowed nesting depth across tables, arrays, and inline tables.
     pub max_depth: usize,
-    /// Maximum allowed length for a parsed key.
     pub max_key_len: usize,
-    /// Maximum allowed length for a parsed string literal.
     pub max_string_len: usize,
-    /// Maximum number of elements accepted in a single array.
     pub max_array_len: usize,
-    /// Maximum number of entries accepted in a single table.
     pub max_table_len: usize,
-    /// Maximum total node count accepted during the parse.
     pub max_node_count: usize,
 }
 
-/// Conservative default limits for TOML parsing and validation.
 pub const DEFAULT_TOML_LIMITS: TomlLimits = TomlLimits {
     max_depth: 64,
     max_key_len: 256,
@@ -31,15 +21,26 @@ pub const DEFAULT_TOML_LIMITS: TomlLimits = TomlLimits {
     max_node_count: 128 * 1024,
 };
 
-/// Stateful TOML parser configured through [`TomlLimits`].
 pub struct TomlParser<'a> {
     cursor: Cursor<'a>,
     limits: TomlLimits,
     nodes_seen: usize,
 }
 
+use std::ops::Range;
+
+enum TomlItem {
+    Table {
+        name: Range<usize>,
+        array: bool,
+    },
+    Entry {
+        key: Range<usize>,
+        value: Range<usize>,
+    },
+}
+
 impl<'a> TomlParser<'a> {
-    /// Creates a parser with [`DEFAULT_TOML_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -48,7 +49,6 @@ impl<'a> TomlParser<'a> {
         }
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: TomlLimits) -> Self {
         self.limits = limits;
         self
@@ -65,15 +65,13 @@ impl<'a> TomlParser<'a> {
         })
     }
 
-    /// Parses the input into a format-specific [`TomlValue`] tree.
     pub fn parse(mut self) -> Result<TomlValue<'a>, TomlError> {
-        self.parse_document()?;
+        self.parse_document(|_| {})?;
         Ok(TomlValue::Table)
     }
 
-    /// Validates TOML structure without retaining the parsed tree.
     pub fn validate(mut self) -> Result<(), TomlError> {
-        self.parse_document()
+        self.parse_document(|_| {})
     }
 
     fn tick_node(&mut self) -> Result<(), TomlError> {
@@ -87,7 +85,7 @@ impl<'a> TomlParser<'a> {
         Ok(())
     }
 
-    fn parse_document(&mut self) -> Result<(), TomlError> {
+    fn parse_document(&mut self, mut visit: impl FnMut(TomlItem)) -> Result<(), TomlError> {
         let mut table_depth = 0;
         loop {
             self.cursor.skip_whitespace_and_newlines();
@@ -96,7 +94,11 @@ impl<'a> TomlParser<'a> {
                 break;
             }
             match self.cursor.peek() {
-                Some(b'[') => table_depth = self.parse_table_header()?,
+                Some(b'[') => {
+                    let (depth, item) = self.parse_table_header()?;
+                    table_depth = depth;
+                    visit(item);
+                }
                 Some(b'#') => {
                     self.cursor.skip_comment_and_newline();
                 }
@@ -104,34 +106,58 @@ impl<'a> TomlParser<'a> {
                     self.cursor.advance(1);
                 }
                 None => break,
-                _ => self.parse_keyval(table_depth)?,
+                _ => visit(self.parse_keyval(table_depth)?),
             }
         }
         Ok(())
     }
 
-    fn parse_table_header(&mut self) -> Result<usize, TomlError> {
+    fn parse_table_header(&mut self) -> Result<(usize, TomlItem), TomlError> {
         self.tick_node()?;
         self.cursor.advance(1);
         let array_table = self.cursor.try_consume(b'[');
         self.cursor.skip_whitespace_inline();
+        let start = self.cursor.position();
         let depth = self.parse_key(0)?;
+        let end = self.cursor.position();
         self.cursor.skip_whitespace_inline();
         self.cursor.expect(b']')?;
         if array_table {
             self.cursor.expect(b']')?;
         }
-        self.cursor.skip_comment_and_newline();
-        Ok(depth)
+        self.finish_line()?;
+        Ok((
+            depth,
+            TomlItem::Table {
+                name: start..end,
+                array: array_table,
+            },
+        ))
     }
 
-    fn parse_keyval(&mut self, depth: usize) -> Result<(), TomlError> {
+    fn parse_keyval(&mut self, depth: usize) -> Result<TomlItem, TomlError> {
         self.cursor.skip_whitespace_inline();
+        let start = self.cursor.position();
         let depth = self.parse_key(depth)?;
+        let key = start..self.cursor.position();
         self.cursor.skip_whitespace_inline();
         self.cursor.expect(b'=')?;
         self.cursor.skip_whitespace_inline();
+        let start_value = self.cursor.position();
         self.parse_value(depth)?;
+        let value = start_value..self.cursor.position();
+        self.finish_line()?;
+        Ok(TomlItem::Entry { key, value })
+    }
+
+    fn finish_line(&mut self) -> Result<(), TomlError> {
+        self.cursor.skip_whitespace_inline();
+        if !matches!(self.cursor.peek(), None | Some(b'\n' | b'\r' | b'#')) {
+            return Err(TomlError::new(
+                TomlErrorKind::UnexpectedToken,
+                self.cursor.position(),
+            ));
+        }
         self.cursor.skip_comment_and_newline();
         Ok(())
     }
@@ -318,7 +344,6 @@ impl<'a> TomlParser<'a> {
     }
 }
 
-/// Parses TOML input using [`DEFAULT_TOML_LIMITS`].
 pub fn parse_toml(bytes: &[u8]) -> Result<TomlValue<'_>, TomlError> {
     TomlParser::new(bytes).parse()
 }
@@ -337,18 +362,15 @@ pub fn parse_toml_with_max_depth(
     TomlParser::new(bytes).with_max_depth(max_depth).parse()
 }
 
-/// Performs fast TOML validation without keeping the parsed tree.
 pub fn validate_toml(bytes: &[u8]) -> Result<(), TomlError> {
     TomlParser::new(bytes).validate()
 }
 
-/// Reads and validates a TOML file from disk.
 pub fn validate_toml_file(path: &std::path::Path) -> Result<(), TomlError> {
     let bytes = std::fs::read(path).map_err(|_| TomlError::new(TomlErrorKind::IoError, 0))?;
     validate_toml(&bytes)
 }
 
-/// Performs stricter TOML validation, including duplicate-key and date checks.
 pub fn strict_validate_toml(bytes: &[u8]) -> Result<(), TomlError> {
     TomlParser::new(bytes).validate()?;
     let text =
@@ -408,7 +430,6 @@ fn is_valid_toml_date(s: &str) -> bool {
     (1..=12).contains(&month) && (1..=31).contains(&day)
 }
 
-/// Classifies a numeric TOML token without constructing a document.
 pub(crate) fn parse_toml_number(text: &str) -> Option<TomlValue<'_>> {
     if text == "inf" || text == "+inf" {
         return Some(TomlValue::Float(f64::INFINITY));
@@ -444,8 +465,8 @@ pub(crate) fn parse_toml_number(text: &str) -> Option<TomlValue<'_>> {
 }
 
 use crate::core::omni::errors::ConvertError;
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::utf8_error;
 use crate::core::omni::value::OmniValue;
 
 struct TomlSection {
@@ -455,47 +476,40 @@ struct TomlSection {
 }
 
 pub(crate) fn parse_toml_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
-    crate::desktop::toml::parser::TomlParser::new(input)
-        .limits(crate::desktop::toml::parser::DEFAULT_TOML_LIMITS)
-        .parse()
-        .map_err(|error| {
-            let pos = error.line_column(input);
-            ConvertError::parse(format!("{:?} at {}:{}", error.kind, pos.line, pos.column))
-        })?;
     let text =
         core::str::from_utf8(input).map_err(|error| utf8_error(Format::Toml, input, error))?;
+    let mut items = Vec::new();
+    TomlParser::new(input)
+        .parse_document(|item| items.push(item))
+        .map_err(|error| {
+            parse_error_with_context(
+                Format::Toml,
+                input,
+                error.offset,
+                format!("{:?}", error.kind),
+            )
+        })?;
     let mut sections = vec![TomlSection {
         name: String::new(),
         is_aot: false,
         entries: Vec::new(),
     }];
-
-    for raw_line in text.lines() {
-        let line = strip_toml_comment(raw_line).trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line.starts_with("[[") && line.ends_with("]]") && line.len() > 4 {
-            sections.push(TomlSection {
-                name: line[2..line.len() - 2].trim().to_owned(),
-                is_aot: true,
+    for item in items {
+        match item {
+            TomlItem::Table { name, array } => sections.push(TomlSection {
+                name: text[name].trim().to_owned(),
+                is_aot: array,
                 entries: Vec::new(),
-            });
-            continue;
-        }
-        if line.starts_with('[') && line.ends_with(']') && !line.starts_with("[[") {
-            sections.push(TomlSection {
-                name: line[1..line.len() - 1].trim().to_owned(),
-                is_aot: false,
-                entries: Vec::new(),
-            });
-            continue;
-        }
-        if let Some(eq_pos) = find_toml_eq_pos(line) {
-            let key = line[..eq_pos].trim().to_owned();
-            let value = parse_toml_value(line[eq_pos + 1..].trim())?;
-            if let Some(section) = sections.last_mut() {
-                section.entries.push((key, value));
+            }),
+            TomlItem::Entry { key, value } => {
+                let key = text[key].trim().to_owned();
+                let offset = value.start;
+                let parsed = parse_toml_value(&text[value]).map_err(|error| {
+                    parse_error_with_context(Format::Toml, input, offset, error.to_string())
+                })?;
+                if let Some(section) = sections.last_mut() {
+                    section.entries.push((key, parsed));
+                }
             }
         }
     }
@@ -596,36 +610,6 @@ fn append_to_toml_aot(map: &mut Vec<(String, OmniValue)>, keys: &[&str], item: O
     }
 }
 
-fn find_toml_eq_pos(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut in_single = false;
-    let mut in_double = false;
-    for (index, &byte) in bytes.iter().enumerate() {
-        match byte {
-            b'\'' if !in_double => in_single = !in_single,
-            b'"' if !in_single => in_double = !in_double,
-            b'=' if !in_single && !in_double => return Some(index),
-            _ => {}
-        }
-    }
-    None
-}
-
-fn strip_toml_comment(text: &str) -> &str {
-    let bytes = text.as_bytes();
-    let mut in_single = false;
-    let mut in_double = false;
-    for (index, &byte) in bytes.iter().enumerate() {
-        match byte {
-            b'\'' if !in_double => in_single = !in_single,
-            b'"' if !in_single => in_double = !in_double,
-            b'#' if !in_single && !in_double => return &text[..index],
-            _ => {}
-        }
-    }
-    text
-}
-
 fn parse_toml_value(text: &str) -> Result<OmniValue, ConvertError> {
     let mut parser = TomlValueParser { s: text, pos: 0 };
     parser.parse()
@@ -704,6 +688,19 @@ impl<'a> TomlValueParser<'a> {
                     't' => out.push('\t'),
                     'b' => out.push('\x08'),
                     'f' => out.push('\x0C'),
+                    'u' | 'U' => {
+                        let count = if escaped == 'u' { 4 } else { 8 };
+                        let digits = self
+                            .s
+                            .get(self.pos..self.pos + count)
+                            .ok_or_else(|| ConvertError::parse("invalid TOML Unicode escape"))?;
+                        let decoded = u32::from_str_radix(digits, 16)
+                            .ok()
+                            .and_then(char::from_u32)
+                            .ok_or_else(|| ConvertError::parse("invalid TOML Unicode escape"))?;
+                        self.pos += count;
+                        out.push(decoded);
+                    }
                     _ => {
                         out.push('\\');
                         out.push(escaped);
@@ -849,7 +846,7 @@ impl<'a> TomlValueParser<'a> {
     }
 }
 
-use crate::core::omni::parser::parse_error_with_context;
+use crate::core::omni::errors::parse_error_with_context;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let val = crate::desktop::toml::parse_toml(input).map_err(|e| {
         parse_error_with_context(Format::Toml, input, e.offset, format!("{:?}", e.kind))

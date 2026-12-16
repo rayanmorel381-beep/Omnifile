@@ -9,7 +9,6 @@ pub(super) const MANIFEST: &str = "urn:oasis:names:tc:opendocument:xmlns:manifes
 pub(super) const OF: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
 pub(super) const OOOC: &str = "http://openoffice.org/2004/calc";
 
-/// A view over the shared XML tree with the element's local namespace bindings.
 #[derive(Clone)]
 pub(super) struct Element<'a> {
     node: &'a OmniValue,
@@ -28,10 +27,9 @@ impl<'a> Element<'a> {
                 if let Some(prefix) = key
                     .strip_prefix("xmlns:")
                     .or_else(|| (key == "xmlns").then_some(""))
+                    && let Some(uri) = value.as_str()
                 {
-                    if let Some(uri) = value.as_str() {
-                        prefixes.insert(prefix, uri);
-                    }
+                    prefixes.insert(prefix, uri);
                 }
             }
         }

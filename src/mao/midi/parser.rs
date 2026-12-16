@@ -1,7 +1,5 @@
-use super::{
-    error::MaoError,
-    value::{MaoProject, MaoTrack, ProjectFormat},
-};
+use super::value::{MaoProject, MaoTrack, ProjectFormat};
+use crate::core::omni::errors::MaoError;
 use std::collections::BTreeMap;
 fn u16be(b: &[u8]) -> u16 {
     u16::from_be_bytes([b[0], b[1]])

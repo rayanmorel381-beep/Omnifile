@@ -1,7 +1,6 @@
 use super::Wave;
 use crate::api::ConvertError;
 
-/// Writes canonical RIFF/WAVE while preserving every PCM byte.
 pub fn write_wav(wave: &Wave<'_>) -> Result<Vec<u8>, ConvertError> {
     let (align, rate) = wave.layout()?;
     let len = u32::try_from(wave.pcm.len())

@@ -1,8 +1,8 @@
 use super::{
-    error::MaoError,
     parser,
     value::{MaoProject, ProjectFormat},
 };
+use crate::core::omni::errors::MaoError;
 use std::io::Read;
 pub fn read<R: Read>(reader: &mut R, format: ProjectFormat) -> Result<MaoProject, MaoError> {
     let mut bytes = Vec::new();

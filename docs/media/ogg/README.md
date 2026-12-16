@@ -2,16 +2,18 @@
 
 Cargo feature: ogg. See [feature profiles](../../FEATURES.md).
 
-## What the code does
+## Native reader and writer
 
-Checks the `OggS` capture pattern and preserves the bytes.
+Native page parsing validates capture patterns, version, flags, lacing lengths, CRC-32, logical-stream start/end and sequential page numbering. The writer rebuilds pages, checks segment lengths, recalculates checksums, and verifies the result.
 
-## How to use it
+## Omni API and CLI
 
-The pass-through routines are crate-internal. The shared format registry recognizes the name, but there is no public codec or CLI conversion.
+Use api::parse_bytes(Format::Ogg, bytes) for validation and an editable
+Omni value, then api::format_bytes(Format::Ogg, &value) to emit a file.
+The CLI can export to JSON and rebuild the supported profile from that JSON.
 
-## Limits
+## Model and limits
 
-No CRC, packet, or codec inspection and no Vorbis decoder. Generic Ogg support does not imply Vorbis support.
+Representation: ogg-pages-v1. Each page carries flags, signed granule (including -1), serial, sequence, laces_hex and an array of payload_hex chunks. Whole files up to 32 MiB/16,384 pages. Codec payloads are preserved, not decoded. See [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533).
 
 [Source module](../../../src/media/ogg/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)

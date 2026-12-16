@@ -2,23 +2,19 @@ use super::PlyDocument;
 use crate::core::omni::errors::{ExchangeError, ExchangeResult};
 use crate::core::omni::geometry::GeometryDocument;
 
-/// Opens the native container without decoding its geometry.
 pub fn read(input: &[u8]) -> ExchangeResult<PlyDocument> {
-    if !input.starts_with(b"ply") {
-        return Err(ExchangeError::Invalid("missing PLY magic"));
-    }
-    let text = std::str::from_utf8(input).map_err(|_| ExchangeError::Utf8)?;
-    if !text.contains("format ascii 1.0") || !text.contains("end_header") {
-        return Err(ExchangeError::Unsupported(
-            "only PLY ASCII 1.0 is supported",
-        ));
-    }
+    let (header, _) = super::binary::header(input)?;
+    format(header)?;
     Ok(PlyDocument {
         bytes: input.to_vec(),
     })
 }
 
 pub fn read_geometry(input: &[u8]) -> ExchangeResult<GeometryDocument> {
+    let (header, data) = super::binary::header(input)?;
+    if format(header)? == "binary_little_endian" {
+        return super::binary::read_sci_mesh(header, data);
+    }
     let text = std::str::from_utf8(input).map_err(|_| ExchangeError::Utf8)?;
     let mut lines = text.lines();
     if lines.next() != Some("ply") {
@@ -91,4 +87,16 @@ pub fn read_geometry(input: &[u8]) -> ExchangeResult<GeometryDocument> {
         }],
         ..Default::default()
     })
+}
+
+fn format(header: &str) -> ExchangeResult<&str> {
+    let mut lines = header.lines();
+    if lines.next() != Some("ply") {
+        return Err(ExchangeError::Invalid("missing PLY magic"));
+    }
+    match lines.next() {
+        Some("format ascii 1.0") => Ok("ascii"),
+        Some("format binary_little_endian 1.0") => Ok("binary_little_endian"),
+        _ => Err(ExchangeError::Unsupported("unsupported PLY format")),
+    }
 }

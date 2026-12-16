@@ -1,26 +1,15 @@
-//! Unified error model for format-neutral parsing and conversion operations.
+use super::format::Format;
 
-/// Additional location and snippet metadata attached to a [`ConvertError`].
-///
-/// This information is used to turn low-level parser offsets into more useful
-/// diagnostics for users and auditors, including the related format, line,
-/// column, and a nearby excerpt of the offending input when available.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorContext {
-    /// Optional format label such as `json` or `yaml`.
     pub format: Option<&'static str>,
-    /// Absolute byte offset where the error was detected.
     pub offset: usize,
-    /// 1-based line number derived from the offset.
     pub line: usize,
-    /// 1-based column number derived from the offset.
     pub column: usize,
-    /// Optional nearby source excerpt used in error messages.
     pub snippet: Option<String>,
 }
 
 impl ErrorContext {
-    /// Creates a new context object from raw position and snippet information.
     pub fn new(
         format: Option<&'static str>,
         offset: usize,
@@ -38,36 +27,21 @@ impl ErrorContext {
     }
 }
 
-/// Format-neutral error type returned by the public core facade.
-///
-/// `ConvertError` is used whenever the caller interacts with Omnifile through
-/// `omnifile::api`, regardless of the underlying source or target format.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConvertError {
-    /// Broad category and human-readable message for the failure.
     pub kind: ConvertErrorKind,
-    /// Optional location metadata attached by the parsing layer.
     pub context: Option<ErrorContext>,
 }
 
-/// Broad error categories used by [`ConvertError`].
-///
-/// These categories intentionally remain small and stable so callers can handle
-/// errors consistently without depending on any one format's internal details.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConvertErrorKind {
-    /// The source input could not be parsed for the requested format.
     ParseError(String),
-    /// The input parsed partially but violated a stronger structural invariant.
     InvalidStructure(String),
-    /// The requested source/target conversion pair is not supported.
     UnsupportedConversion,
-    /// A known file format has no enabled implementation for this operation.
     UnsupportedFormat(String),
 }
 
 impl ConvertError {
-    /// Constructs a parse-oriented error with a caller-provided message.
     pub fn parse(msg: impl Into<String>) -> Self {
         Self {
             kind: ConvertErrorKind::ParseError(msg.into()),
@@ -75,7 +49,6 @@ impl ConvertError {
         }
     }
 
-    /// Constructs a structure-oriented error with a caller-provided message.
     pub fn structure(msg: impl Into<String>) -> Self {
         Self {
             kind: ConvertErrorKind::InvalidStructure(msg.into()),
@@ -83,7 +56,6 @@ impl ConvertError {
         }
     }
 
-    /// Constructs an error indicating that the requested conversion is unsupported.
     pub fn unsupported() -> Self {
         Self {
             kind: ConvertErrorKind::UnsupportedConversion,
@@ -98,13 +70,11 @@ impl ConvertError {
         }
     }
 
-    /// Attaches detailed position metadata to the error and returns the updated value.
     pub fn with_context(mut self, context: ErrorContext) -> Self {
         self.context = Some(context);
         self
     }
 
-    /// Returns the stored human-readable message when the error kind carries one.
     pub fn message(&self) -> Option<&str> {
         match &self.kind {
             ConvertErrorKind::ParseError(msg)
@@ -114,12 +84,10 @@ impl ConvertError {
         }
     }
 
-    /// Returns the `(line, column)` pair if source context is available.
     pub fn location(&self) -> Option<(usize, usize)> {
         self.context.as_ref().map(|ctx| (ctx.line, ctx.column))
     }
 
-    /// Returns the nearby source snippet when one was attached to the error.
     pub fn snippet(&self) -> Option<&str> {
         self.context.as_ref().and_then(|ctx| ctx.snippet.as_deref())
     }
@@ -178,3 +146,416 @@ impl fmt::Display for ExchangeError {
     }
 }
 impl std::error::Error for ExchangeError {}
+
+fn line_column_from_offset(input: &[u8], offset: usize) -> (usize, usize) {
+    let end = core::cmp::min(offset, input.len());
+    let mut line = 1usize;
+    let mut column = 1usize;
+    let mut idx = 0usize;
+
+    while idx < end {
+        if input[idx] == b'\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+        idx += 1;
+    }
+
+    (line, column)
+}
+
+fn excerpt_around(input: &[u8], offset: usize) -> Option<String> {
+    if input.is_empty() {
+        return None;
+    }
+
+    let anchor = core::cmp::min(offset, input.len().saturating_sub(1));
+    let mut start = anchor;
+    while start > 0 && !matches!(input[start - 1], b'\n' | b'\r') {
+        start -= 1;
+    }
+
+    let mut end = anchor;
+    while end < input.len() && !matches!(input[end], b'\n' | b'\r') {
+        end += 1;
+    }
+
+    let excerpt = String::from_utf8_lossy(&input[start..end])
+        .replace(['\r', '\n', '\t'], " ")
+        .trim()
+        .chars()
+        .take(120)
+        .collect::<String>();
+
+    if excerpt.is_empty() {
+        None
+    } else {
+        Some(excerpt)
+    }
+}
+
+pub(crate) fn parse_error_with_context(
+    fmt: Format,
+    input: &[u8],
+    offset: usize,
+    message: impl Into<String>,
+) -> ConvertError {
+    let (line, column) = line_column_from_offset(input, offset);
+    ConvertError::parse(message).with_context(ErrorContext::new(
+        Some(fmt.as_str()),
+        offset,
+        line,
+        column,
+        excerpt_around(input, offset),
+    ))
+}
+
+#[cfg(any(
+    omni_code,
+    feature = "csv",
+    feature = "html",
+    feature = "ini",
+    feature = "markdown",
+    feature = "pdf",
+    feature = "toml",
+    feature = "txt",
+    feature = "xml",
+    feature = "yaml",
+))]
+pub(crate) fn utf8_error(fmt: Format, input: &[u8], error: std::str::Utf8Error) -> ConvertError {
+    parse_error_with_context(fmt, input, error.valid_up_to(), "invalid utf-8")
+}
+
+macro_rules! located_error {
+    ($feature:literal, $error:ident, $kind:ident, $position:ident, $definition:item) => {
+        #[cfg(feature = $feature)]
+        $definition
+
+        #[cfg(feature = $feature)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $position {
+            pub line: usize,
+            pub column: usize,
+        }
+
+        #[cfg(feature = $feature)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $error {
+            pub kind: $kind,
+            pub offset: usize,
+        }
+
+        #[cfg(feature = $feature)]
+        impl $error {
+            pub(crate) const fn new(kind: $kind, offset: usize) -> Self {
+                Self { kind, offset }
+            }
+
+            pub fn line_column(&self, input: &[u8]) -> $position {
+                let (line, column) = line_column_from_offset(input, self.offset);
+                $position { line, column }
+            }
+        }
+    };
+}
+
+located_error!(
+    "csv",
+    CsvError,
+    CsvErrorKind,
+    CsvErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum CsvErrorKind {
+        UnexpectedQuote,
+        UnterminatedQuotedField,
+        InvalidUtf8,
+        TrailingCharactersAfterQuote,
+        InconsistentColumnCount,
+        MaxRowsExceeded,
+        MaxColumnsExceeded,
+        MaxFieldLengthExceeded,
+        MaxNodeCountExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "html",
+    HtmlError,
+    HtmlErrorKind,
+    HtmlErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum HtmlErrorKind {
+        Eof,
+        UnexpectedToken,
+        InvalidTagName,
+        UnterminatedTag,
+        UnterminatedComment,
+        UnterminatedAttribute,
+        UnterminatedDoctype,
+        UnterminatedEntity,
+        DuplicateAttribute,
+        MismatchedClosingTag,
+        InvalidUtf8,
+        MaxDepthExceeded,
+        MaxNodeCountExceeded,
+        MaxAttributeCountExceeded,
+        MaxAttributeValueLengthExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "ini",
+    IniError,
+    IniErrorKind,
+    IniErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum IniErrorKind {
+        InvalidUtf8,
+        UnterminatedSection,
+        EmptySectionName,
+        InvalidKey,
+        DuplicateSection,
+        DuplicateKey,
+        MaxSectionsExceeded,
+        MaxKeysExceeded,
+        MaxKeyLengthExceeded,
+        MaxValueLengthExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "json",
+    JsonError,
+    JsonErrorKind,
+    JsonErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum JsonErrorKind {
+        Eof,
+        TrailingCharacters,
+        UnexpectedToken,
+        InvalidLiteral,
+        InvalidNumber,
+        InvalidEscape,
+        InvalidUnicodeEscape,
+        InvalidUnicodeSurrogate,
+        ControlCharacterInString,
+        InvalidUtf8,
+        MaxDepthExceeded,
+        MaxStringLengthExceeded,
+        MaxArrayLengthExceeded,
+        MaxObjectLengthExceeded,
+        MaxNodeCountExceeded,
+        DuplicateObjectKey,
+        IoError,
+    }
+);
+
+located_error!(
+    "markdown",
+    MdError,
+    MdErrorKind,
+    MdErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum MdErrorKind {
+        Eof,
+        InvalidHeading,
+        InvalidList,
+        InvalidTable,
+        UnterminatedCodeBlock,
+        UnterminatedCodeSpan,
+        MaxDepthExceeded,
+        MaxLineLengthExceeded,
+        MaxNodeCountExceeded,
+        MaxListLengthExceeded,
+        InvalidUtf8,
+        IoError,
+    }
+);
+
+located_error!(
+    "pdf",
+    PdfError,
+    PdfErrorKind,
+    PdfErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PdfErrorKind {
+        InvalidHeader,
+        InvalidObject,
+        UnterminatedString,
+        UnterminatedArray,
+        UnterminatedDictionary,
+        InvalidHexString,
+        MissingStartxref,
+        MaxObjectsExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "pdml",
+    PdmlError,
+    PdmlErrorKind,
+    PdmlErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PdmlErrorKind {
+        InvalidUtf8,
+        Eof,
+        UnexpectedToken,
+        InvalidTagName,
+        UnsupportedRoot,
+        UnterminatedTag,
+        UnterminatedComment,
+        UnterminatedCdata,
+        UnterminatedProcessingInstruction,
+        UnterminatedAttributeValue,
+        MismatchedClosingTag,
+        DuplicateAttribute,
+        InvalidEntity,
+        InvalidDeclaration,
+        MaxDepthExceeded,
+        MaxNodeCountExceeded,
+        MaxAttributeCountExceeded,
+        MaxAttributeValueLengthExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "toml",
+    TomlError,
+    TomlErrorKind,
+    TomlErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum TomlErrorKind {
+        InvalidUtf8,
+        Eof,
+        UnexpectedToken,
+        InvalidKey,
+        InvalidString,
+        InvalidEscape,
+        InvalidNumber,
+        InvalidDate,
+        UnterminatedString,
+        UnterminatedArray,
+        UnterminatedInlineTable,
+        DuplicateKey,
+        DuplicateTable,
+        MaxDepthExceeded,
+        MaxKeyLengthExceeded,
+        MaxStringLengthExceeded,
+        MaxArrayLengthExceeded,
+        MaxTableLengthExceeded,
+        MaxNodeCountExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "xml",
+    XmlError,
+    XmlErrorKind,
+    XmlErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum XmlErrorKind {
+        InvalidUtf8,
+        Eof,
+        UnexpectedToken,
+        InvalidTagName,
+        UnterminatedTag,
+        UnterminatedComment,
+        UnterminatedCdata,
+        UnterminatedProcessingInstruction,
+        UnterminatedAttributeValue,
+        MismatchedClosingTag,
+        DuplicateAttribute,
+        InvalidEntity,
+        InvalidDeclaration,
+        MaxDepthExceeded,
+        MaxNodeCountExceeded,
+        MaxAttributeCountExceeded,
+        MaxAttributeValueLengthExceeded,
+        IoError,
+    }
+);
+
+located_error!(
+    "yaml",
+    YamlError,
+    YamlErrorKind,
+    YamlErrorPosition,
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum YamlErrorKind {
+        Eof,
+        InvalidIndentation,
+        UnexpectedToken,
+        InvalidMappingKey,
+        InvalidScalar,
+        UnsupportedFeature,
+        MaxDepthExceeded,
+        MaxScalarLengthExceeded,
+        MaxSequenceLengthExceeded,
+        MaxMappingLengthExceeded,
+        MaxNodeCountExceeded,
+        IoError,
+    }
+);
+
+#[cfg(feature = "zip")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZipError {
+    Invalid(&'static str),
+    UnexpectedEof,
+    Unsupported(&'static str),
+    Utf8,
+}
+
+#[cfg(feature = "zip")]
+impl std::fmt::Display for ZipError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Invalid(reason) | Self::Unsupported(reason) => write!(f, "ZIP: {reason}"),
+            Self::UnexpectedEof => f.write_str("ZIP: truncated archive"),
+            Self::Utf8 => f.write_str("ZIP: member name is not UTF-8"),
+        }
+    }
+}
+
+#[cfg(feature = "zip")]
+impl std::error::Error for ZipError {}
+
+#[cfg(feature = "zip")]
+impl From<ZipError> for ConvertError {
+    fn from(error: ZipError) -> Self {
+        Self::parse(error.to_string())
+    }
+}
+
+#[cfg(feature = "project")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MaoError {
+    Empty,
+    Invalid(&'static str),
+    Io(String),
+}
+#[cfg(feature = "project")]
+impl std::fmt::Display for MaoError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Empty => f.write_str("empty MAO document"),
+            Self::Invalid(s) => f.write_str(s),
+            Self::Io(s) => f.write_str(s),
+        }
+    }
+}
+#[cfg(feature = "project")]
+impl std::error::Error for MaoError {}
+
+#[cfg(any(test, feature = "mp4"))]
+pub(crate) fn invalid_mp4(message: &str) -> ConvertError {
+    ConvertError::structure(format!("MP4: {message}"))
+}

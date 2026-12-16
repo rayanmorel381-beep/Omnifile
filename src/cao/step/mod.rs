@@ -1,5 +1,3 @@
-//! Native STEP container interface.
-
 mod parser;
 mod value;
 mod writer;

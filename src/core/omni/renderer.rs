@@ -1,5 +1,3 @@
-//! Format-neutral inspection and rendering helpers for `OmniValue`.
-
 use super::value::OmniValue;
 
 pub fn is_scalar(value: &OmniValue) -> bool {

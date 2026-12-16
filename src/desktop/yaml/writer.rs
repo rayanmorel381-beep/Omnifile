@@ -1,6 +1,3 @@
-//! YAML serialization helpers and writer-side node definitions.
-
-/// Writer-side YAML node representation used by the serializer.
 pub enum YamlNode<'a> {
     Null,
     Scalar(&'a str),
@@ -8,7 +5,6 @@ pub enum YamlNode<'a> {
     Mapping(Vec<(&'a str, YamlNode<'a>)>),
 }
 
-/// Serializes a YAML writer node into textual YAML.
 pub fn write_yaml(node: &YamlNode) -> String {
     let mut out = String::new();
     write_value(&mut out, node, 0);

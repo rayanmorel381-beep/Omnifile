@@ -1,7 +1,5 @@
-use super::{
-    error::MaoError,
-    value::{MaoProject, ProjectFormat},
-};
+use super::value::{MaoProject, ProjectFormat};
+use crate::core::omni::errors::MaoError;
 pub fn parse(input: &[u8], format: ProjectFormat) -> Result<MaoProject, MaoError> {
     if input.is_empty() {
         return Err(MaoError::Empty);

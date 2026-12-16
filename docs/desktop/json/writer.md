@@ -42,3 +42,9 @@ The CLI indents JSON output by default. Use --compact before the input path
 for compact output. The public pretty_json function indents an existing JSON
 document without reordering keys or normalizing numbers and string escapes.
 The compact writer remains available. JSON data itself does not allow comments.
+
+The native writer, document writer and Omni writer share the same encoder.
+Omni signed integers are emitted directly as decimal digits, without an
+intermediate float; owned documents retain their original numeric spellings.
+The byte-preserving pretty-printer remains separate: it only changes
+whitespace around existing tokens.

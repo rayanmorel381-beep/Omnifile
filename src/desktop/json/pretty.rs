@@ -1,6 +1,5 @@
 use super::{JsonError, validate_json};
 
-/// Indents valid JSON without changing key order, number spelling or string escapes.
 pub fn pretty_json(input: &[u8]) -> Result<Vec<u8>, JsonError> {
     validate_json(input)?;
     let mut out = Vec::with_capacity(input.len());
@@ -11,7 +10,6 @@ pub fn pretty_json(input: &[u8]) -> Result<Vec<u8>, JsonError> {
     for &byte in input {
         if in_string {
             out.push(byte);
-            // Whitespace and punctuation inside strings are data.
             if escaped {
                 escaped = false;
             } else if byte == b'\\' {
@@ -25,7 +23,6 @@ pub fn pretty_json(input: &[u8]) -> Result<Vec<u8>, JsonError> {
         if byte.is_ascii_whitespace() {
             continue;
         }
-        // Break before a nonempty container's first element, not in [] or {}.
         if matches!(previous, b'[' | b'{') && !matches!(byte, b']' | b'}') {
             newline(&mut out, depth);
         }

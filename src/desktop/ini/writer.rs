@@ -1,6 +1,3 @@
-//! INI writer helpers for serializing sections and key/value pairs.
-
-/// Serializes INI sections and key/value entries into text.
 pub fn write_ini(sections: &[(&str, Vec<(&str, &str)>)]) -> String {
     let mut out = String::new();
     for (i, (section, entries)) in sections.iter().enumerate() {

@@ -9,7 +9,6 @@ fn short(bytes: &[u8]) -> u16 {
     u16::from_be_bytes(bytes[..2].try_into().unwrap())
 }
 
-/// Reads a standard FORM/AIFF integer PCM file, honoring SSND offset and IFF padding.
 pub fn parse_aiff(input: &[u8]) -> Result<Aiff<'_>, ConvertError> {
     if input.len() < 12 || &input[..4] != b"FORM" || &input[8..12] != b"AIFF" {
         return Err(bad("expected FORM/AIFF; AIFF-C is not supported"));
@@ -123,49 +122,4 @@ pub(crate) fn parse_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
         ),
         ("samples".into(), OmniValue::Array(samples)),
     ]))
-}
-
-#[cfg(feature = "wav")]
-pub(crate) fn from_wave(input: &[u8]) -> Result<Vec<u8>, ConvertError> {
-    let wave = crate::media::wave::parse_wav(input)?;
-    if wave.channels > 2 {
-        return Err(bad("WAVE conversion supports mono or stereo"));
-    }
-    let mut pcm = wave.pcm.to_vec();
-    swap_pcm(&mut pcm, wave.bits_per_sample);
-    write_aiff(&crate::media::aiff::Aiff {
-        channels: wave.channels,
-        sample_rate: wave.sample_rate,
-        bits_per_sample: wave.bits_per_sample,
-        pcm: &pcm,
-    })
-}
-
-#[cfg(feature = "wav")]
-pub(crate) fn to_wave(input: &[u8]) -> Result<Vec<u8>, ConvertError> {
-    let aiff = parse_aiff(input)?;
-    if aiff.channels > 2 {
-        return Err(bad("WAVE conversion supports mono or stereo"));
-    }
-    let mut pcm = aiff.pcm.to_vec();
-    swap_pcm(&mut pcm, aiff.bits_per_sample);
-    crate::media::wave::write_wav(&crate::media::wave::Wave {
-        channels: aiff.channels,
-        sample_rate: aiff.sample_rate,
-        bits_per_sample: aiff.bits_per_sample,
-        pcm: &pcm,
-    })
-}
-
-#[cfg(feature = "wav")]
-fn swap_pcm(pcm: &mut [u8], depth: u16) {
-    if depth == 8 {
-        for byte in pcm {
-            *byte ^= 0x80;
-        }
-    } else {
-        for sample in pcm.chunks_exact_mut(usize::from(depth / 8)) {
-            sample.reverse();
-        }
-    }
 }

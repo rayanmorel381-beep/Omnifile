@@ -123,12 +123,12 @@ fn write_lengths(writer: &mut Writer, lengths: &[u8]) {
         .unwrap_or(3)
         + 1;
     let count = used.max(4);
-    writer.write(0, 1); // Normal prefix tree with an encoded code-length alphabet.
+    writer.write(0, 1);
     writer.write(count - 4, 4);
     for &symbol in &ORDER[..count] {
         writer.write(usize::from(meta.lengths[symbol]), 3);
     }
-    writer.write(0, 1); // Cover the complete alphabet.
+    writer.write(0, 1);
     for (symbol, extra, bits) in tokens {
         meta.emit(writer, symbol);
         writer.write(extra, bits);

@@ -6,6 +6,13 @@ use super::{
     syntax::{Ref, Value},
 };
 
+struct PendingPage<'a> {
+    reference: Ref,
+    parent: Option<Rc<Object<'a>>>,
+    inherited_box: Option<Rect>,
+    depth: usize,
+}
+
 pub(in crate::desktop::pdf) fn visit<'a>(
     objects: &Objects<'a>,
     collect_layout: bool,
@@ -18,11 +25,21 @@ pub(in crate::desktop::pdf) fn visit<'a>(
     let Value::Ref(start) = root.value.get(b"Pages")? else {
         return None;
     };
-    let mut pending: Vec<(Ref, Option<Rc<Object<'a>>>, Option<Rect>, usize)> =
-        vec![(*start, None, None, 0)];
+    let mut pending = vec![PendingPage {
+        reference: *start,
+        parent: None,
+        inherited_box: None,
+        depth: 0,
+    }];
     let mut visited = HashSet::new();
     let mut count = 0;
-    while let Some((reference, parent, inherited_box, depth)) = pending.pop() {
+    while let Some(PendingPage {
+        reference,
+        parent,
+        inherited_box,
+        depth,
+    }) = pending.pop()
+    {
         if depth >= 128 || !visited.insert(reference) {
             return None;
         }
@@ -57,7 +74,12 @@ pub(in crate::desktop::pdf) fn visit<'a>(
                         let Value::Ref(reference) = child else {
                             return None;
                         };
-                        pending.push((*reference, owner.clone(), page_box, depth + 1));
+                        pending.push(PendingPage {
+                            reference: *reference,
+                            parent: owner.clone(),
+                            inherited_box: page_box,
+                            depth: depth + 1,
+                        });
                     }
                     Some(())
                 })?;

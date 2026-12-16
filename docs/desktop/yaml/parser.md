@@ -65,3 +65,7 @@ let value = YamlLimits { max_depth: 16, ..DEFAULT_YAML_LIMITS }.parse(bytes)?;
 Use [the owned document parser](document.md) when you need nested value access.
 
 Use `parse_yaml_with_limits(bytes, limits)` for a one-off limit override. Use `parse_yaml_with_max_depth(bytes, depth)` for a depth-only override.
+
+Native parsing and validation require the whole input to be consumed.
+The Omni reader uses the same mapping separator rules, including escaped
+quotes inside keys, and rejects leftovers instead of returning a partial tree.

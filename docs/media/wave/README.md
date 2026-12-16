@@ -16,3 +16,11 @@ OMNIFILE_NO_BROWSER=1 cargo run --features full -- voice.json json wav > restore
 
 [Microsoft RIFF documentation](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-)
 · [Parser](../../../src/media/wave/parser.rs) · [Writer](../../../src/media/wave/writer.rs)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../tests/audio_formats.rs).

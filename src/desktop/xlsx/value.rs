@@ -1,4 +1,3 @@
-//! Shared representation and resource limits for this codec.
 use crate::core::omni::{errors::ConvertError, value::OmniValue as Value};
 
 pub(super) const MAX_SHEETS: usize = 128;

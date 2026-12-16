@@ -1,8 +1,3 @@
-//! Format-neutral output plumbing.
-//!
-//! This module writes bytes produced by the Omni codec to arbitrary sinks.
-//! It deliberately contains no format encoding rules.
-
 use super::{errors::ConvertError, format::Format, parser, value::OmniValue};
 use std::io::Write;
 use std::path::Path;
@@ -31,12 +26,23 @@ pub(crate) fn write_file(
     std::fs::write(path, bytes).map_err(|error| ConvertError::parse(error.to_string()))
 }
 
-pub(crate) fn write_converted<W: Write>(
-    from: Format,
-    to: Format,
-    input: &[u8],
-    writer: &mut W,
-) -> Result<(), ConvertError> {
-    let bytes = parser::convert(from, to, input)?;
-    write_all(writer, &bytes)
+#[cfg(omni_code)]
+pub(super) fn write_code(format: Format, value: &OmniValue) -> Result<String, ConvertError> {
+    use super::{sitter::parser, value::field};
+
+    let source = if let Some(text) = value.as_str() {
+        text
+    } else {
+        let language = field(value, "language").and_then(OmniValue::as_str);
+        if language != Some(format.as_str()) {
+            return Err(ConvertError::structure(
+                "expected a source document for the requested language; transpilation is not supported",
+            ));
+        }
+        field(value, "source")
+            .and_then(OmniValue::as_str)
+            .ok_or_else(|| ConvertError::structure("missing source text"))?
+    };
+    parser::validate(format, source.as_bytes())?;
+    Ok(source.to_owned())
 }

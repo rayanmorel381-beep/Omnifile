@@ -10,8 +10,6 @@ use crate::core::omni::compression::compress::rle::constant;
 
 const BLOCK: usize = 4096;
 
-/// Writes a native FLAC stream using lossless constant or verbatim subframes.
-/// It does not choose predictive compression or write an optional PCM MD5.
 pub fn write_flac(audio: &FlacAudio) -> Result<Vec<u8>, ConvertError> {
     let channels = usize::from(audio.channels);
     let depth = audio.bits_per_sample;
@@ -20,7 +18,7 @@ pub fn write_flac(audio: &FlacAudio) -> Result<Vec<u8>, ConvertError> {
         || !(1..=1_048_575).contains(&audio.sample_rate)
         || audio.samples.len() > MAX_SAMPLES
         || audio.samples.is_empty()
-        || audio.samples.len() % channels != 0
+        || !audio.samples.len().is_multiple_of(channels)
         || audio.samples.iter().any(|&x| !fits(i64::from(x), depth))
     {
         return Err(bad("invalid PCM layout or sample range"));
@@ -129,35 +127,4 @@ pub(crate) fn text_error() -> ConvertError {
 
 pub(crate) fn normalize(input: &[u8]) -> Result<Vec<u8>, ConvertError> {
     write_flac(&decode_flac(input)?)
-}
-
-#[cfg(feature = "wav")]
-pub(crate) fn from_wave(input: &[u8]) -> Result<Vec<u8>, ConvertError> {
-    let wave = crate::media::wave::parse_wav(input)?;
-    let width = usize::from(wave.bits_per_sample / 8);
-    if wave.channels > 2 || wave.pcm.len() / width > super::decode::MAX_SAMPLES {
-        return Err(bad("WAVE conversion supports bounded mono or stereo PCM"));
-    }
-    let samples = wave
-        .pcm
-        .chunks_exact(width)
-        .map(|chunk| {
-            if width == 1 {
-                return i32::from(chunk[0]) - 128;
-            }
-            let mut bytes = if chunk[width - 1] & 128 != 0 {
-                [255; 4]
-            } else {
-                [0; 4]
-            };
-            bytes[..width].copy_from_slice(chunk);
-            i32::from_le_bytes(bytes)
-        })
-        .collect();
-    write_flac(&FlacAudio {
-        sample_rate: wave.sample_rate,
-        channels: wave.channels as u8,
-        bits_per_sample: wave.bits_per_sample as u8,
-        samples,
-    })
 }

@@ -1,4 +1,3 @@
-// Standard PDF Helvetica advance widths in thousandths of an em, indexed by WinAnsi byte.
 const REGULAR: [u16; 224] = [
     278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556,
     556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667,
@@ -33,13 +32,11 @@ pub(super) fn units(byte: u8, bold: bool) -> f32 {
     f32::from(table[usize::from(byte.saturating_sub(32))]) / 1000.0
 }
 
-/// Finds word boundaries, retaining UTF-8 byte positions for inline styling.
 pub(super) fn words(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.split_whitespace()
         .map(|word| ((word.as_ptr() as usize) - (text.as_ptr() as usize), word))
 }
 
-/// Splits text on character boundaries using caller-provided font metrics.
 pub(super) fn split_measured(text: &str, max: f32, width: impl Fn(char) -> f32) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
@@ -59,7 +56,6 @@ pub(super) fn split_measured(text: &str, max: f32, width: impl Fn(char) -> f32) 
     lines
 }
 
-/// Wraps whitespace-separated words using the caller’s spacing and metrics.
 pub(super) fn wrap_words(
     text: &str,
     max: f32,
@@ -84,7 +80,6 @@ pub(super) fn wrap_words(
     result
 }
 
-/// Allocates column widths from measured table content.
 pub(super) fn column_widths(
     headers: &[String],
     rows: &[Vec<String>],

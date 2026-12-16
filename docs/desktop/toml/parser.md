@@ -66,3 +66,8 @@ let doc = TomlParser::new(bytes)
 A limit can be overridden without changing global defaults.
 
 Use `parse_toml_with_limits(bytes, limits)` for a one-off limit override. Use `parse_toml_with_max_depth(bytes, depth)` for a depth-only override.
+
+The Omni reader takes table names and value boundaries from the syntax
+parser, not separate source lines. This preserves multiline arrays, including
+comments between elements. Basic string Unicode escapes are validated and
+decoded; malformed escapes and extra content on the same line are rejected.

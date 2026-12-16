@@ -6,7 +6,6 @@ pub(super) const MAX_TRIANGLES: usize = 1_000_000;
 pub struct StlTriangle {
     pub normal: [f64; 3],
     pub vertices: [[f64; 3]; 3],
-    /// Raw binary attribute word. ASCII STL cannot represent it.
     pub attribute: u16,
 }
 

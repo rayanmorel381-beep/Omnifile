@@ -155,7 +155,7 @@ pub(super) fn write(tracks: &[OmniValue]) -> Result<(Vec<u8>, BTreeSet<u64>)> {
         let obj = track.as_map().ok_or_else(|| shape("objet piste attendu"))?;
         validate(obj)?;
         let mut raw = fields::write(COMMON, obj)?;
-        put_uint(0x9C, 0, &mut raw)?; // Only unlaced blocks are emitted.
+        put_uint(0x9C, 0, &mut raw)?;
         for (id, key, schema) in [(VID, "video", VIDEO), (AUD, "audio", AUDIO)] {
             if let Some(value) = get(obj, key) {
                 let fields = value

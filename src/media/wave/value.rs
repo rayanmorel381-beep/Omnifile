@@ -1,6 +1,5 @@
 use crate::api::ConvertError;
 
-/// Borrowed, interleaved integer PCM samples from a little-endian RIFF/WAVE file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wave<'a> {
     pub channels: u16,
@@ -29,7 +28,7 @@ impl Wave<'_> {
             .sample_rate
             .checked_mul(u32::from(align))
             .ok_or_else(|| ConvertError::structure("WAV: byte rate overflows"))?;
-        if self.pcm.len() % usize::from(align) != 0 {
+        if !self.pcm.len().is_multiple_of(usize::from(align)) {
             return Err(ConvertError::structure("WAV: incomplete PCM frame"));
         }
         Ok((align, rate))

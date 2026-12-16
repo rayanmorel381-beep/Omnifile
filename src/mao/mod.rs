@@ -1,12 +1,24 @@
-//! Music-production project formats and shared MAO data models.
+#[cfg(feature = "ableton")]
 pub mod ableton;
+#[cfg(feature = "cubase")]
 pub mod cubase;
+#[cfg(feature = "flstudio")]
 pub mod flstudio;
+#[cfg(feature = "logic")]
 pub mod logic;
+#[cfg(feature = "midi")]
 pub mod midi;
+#[cfg(feature = "musicxml")]
 pub mod musicxml;
+#[cfg(feature = "preset")]
 pub mod preset;
+#[cfg(feature = "project")]
 pub mod project;
+#[cfg(feature = "reaper")]
 pub mod reaper;
+#[cfg(feature = "sample")]
 pub mod sample;
+#[cfg(feature = "stems")]
 pub mod stems;
+
+pub use crate::core::omni::errors::MaoError;

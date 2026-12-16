@@ -58,7 +58,6 @@ impl<'a> ZipArchive<'a> {
         self.input
     }
 
-    /// Reads an in-memory member, with the caller's cap applied before decompression.
     pub fn read(&self, name: &str, max_bytes: usize) -> Result<Vec<u8>, ZipError> {
         self.entries
             .iter()

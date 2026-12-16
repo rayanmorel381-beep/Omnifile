@@ -1,5 +1,3 @@
-//! Shared PDF coordinates and page composition.
-
 pub(super) mod assets;
 mod blocks;
 pub(crate) mod compose;

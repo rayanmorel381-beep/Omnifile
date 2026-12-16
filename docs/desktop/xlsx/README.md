@@ -12,3 +12,12 @@ A workbook written to the same format as its input is validated and returned
 unchanged. Cross-format conversion preserves only supported content.
 
 Reference: [ECMA-376](https://ecma-international.org/publications-and-standards/standards/ecma-376/).
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Reader](reader.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../src/desktop/xlsx/tests.rs).

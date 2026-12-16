@@ -15,3 +15,9 @@ Use `api::parse_bytes(Format::Ply, bytes)` or CLI PLY-to-JSON for decoded geomet
 Binary variants and arbitrary property layouts are not supported. This does not round-trip vertex colors or other arbitrary attributes and cannot generate new PLY geometry.
 
 [Source module](../../../src/mesh/ply/mod.rs) · [Format support matrix](../../FORMAT_SUPPORT.md)
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Data model](value.md)
+- [Writer](writer.md)

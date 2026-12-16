@@ -1,23 +1,15 @@
-//! XML parser implementation, declaration handling, and strict checks.
-
-use super::error::{XmlError, XmlErrorKind};
 use super::lexer::Cursor;
 use super::value::XmlValue;
+use crate::core::omni::errors::{XmlError, XmlErrorKind};
 
-/// Resource limits used to bound XML parsing on large or untrusted input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct XmlLimits {
-    /// Maximum nesting depth allowed for element trees.
     pub max_depth: usize,
-    /// Maximum total number of nodes allowed in the document.
     pub max_node_count: usize,
-    /// Maximum number of attributes allowed on a single element.
     pub max_attribute_count: usize,
-    /// Maximum length allowed for a single attribute value.
     pub max_attribute_value_len: usize,
 }
 
-/// Conservative default limits for XML parsing and validation.
 pub const DEFAULT_XML_LIMITS: XmlLimits = XmlLimits {
     max_depth: 128,
     max_node_count: 256 * 1024,
@@ -25,7 +17,6 @@ pub const DEFAULT_XML_LIMITS: XmlLimits = XmlLimits {
     max_attribute_value_len: 64 * 1024,
 };
 
-/// Stateful XML parser configured through [`XmlLimits`].
 pub struct XmlParser<'a> {
     cursor: Cursor<'a>,
     limits: XmlLimits,
@@ -33,7 +24,6 @@ pub struct XmlParser<'a> {
 }
 
 impl<'a> XmlParser<'a> {
-    /// Creates a parser with [`DEFAULT_XML_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: Cursor::new(bytes),
@@ -42,34 +32,34 @@ impl<'a> XmlParser<'a> {
         }
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: XmlLimits) -> Self {
         self.limits = limits;
         self
     }
 
-    /// Overrides only the maximum element nesting depth.
     pub const fn max_depth(mut self, max_depth: usize) -> Self {
         self.limits.max_depth = max_depth;
         self
     }
 
-    /// Parses the XML document and returns a top-level [`XmlValue`].
     pub fn parse(mut self) -> Result<XmlValue<'a>, XmlError> {
         self.cursor.skip_whitespace();
         self.skip_xml_declaration()?;
         self.cursor.skip_whitespace();
         self.parse_nodes(0)?;
+        if !self.cursor.is_eof() {
+            let kind = if self.cursor.starts_with(b"</") {
+                XmlErrorKind::MismatchedClosingTag
+            } else {
+                XmlErrorKind::UnterminatedTag
+            };
+            return Err(XmlError::new(kind, self.cursor.position()));
+        }
         Ok(XmlValue::Document)
     }
 
-    /// Validates XML structure without retaining a parsed node tree.
-    pub fn validate(mut self) -> Result<(), XmlError> {
-        self.cursor.skip_whitespace();
-        self.skip_xml_declaration()?;
-        self.cursor.skip_whitespace();
-        self.parse_nodes(0)?;
-        Ok(())
+    pub fn validate(self) -> Result<(), XmlError> {
+        self.parse().map(|_| ())
     }
 
     fn tick_node(&mut self) -> Result<(), XmlError> {
@@ -290,23 +280,19 @@ impl<'a> XmlParser<'a> {
     }
 }
 
-/// Parses XML input using [`DEFAULT_XML_LIMITS`].
 pub fn parse_xml(bytes: &[u8]) -> Result<XmlValue<'_>, XmlError> {
     XmlParser::new(bytes).parse()
 }
 
-/// Performs fast XML validation without keeping the parsed node tree.
 pub fn validate_xml(bytes: &[u8]) -> Result<(), XmlError> {
     XmlParser::new(bytes).validate()
 }
 
-/// Reads and validates an XML file from disk.
 pub fn validate_xml_file(path: &std::path::Path) -> Result<(), XmlError> {
     let bytes = std::fs::read(path).map_err(|_| XmlError::new(XmlErrorKind::IoError, 0))?;
     validate_xml(&bytes)
 }
 
-/// Extracts lightweight tag and node markers from an XML text input.
 pub fn xml_node_tags(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let doc = XmlValue::Document;
@@ -341,7 +327,6 @@ pub fn xml_node_tags(text: &str) -> Vec<String> {
     out
 }
 
-/// Performs stricter XML validation, including declaration, entity, and duplicate-attribute checks.
 pub fn strict_validate_xml(bytes: &[u8]) -> Result<(), XmlError> {
     XmlParser::new(bytes).validate()?;
     let text =
@@ -645,16 +630,21 @@ fn has_duplicate_xml_attrs(text: &str) -> bool {
 }
 
 use crate::core::omni::errors::ConvertError;
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::utf8_error;
 use crate::core::omni::value::OmniValue;
 
 pub(crate) fn parse_xml_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
     parse_omni_tree(input, false)
 }
 
-/// Reads XML from a package without losing whitespace within elements.
-#[cfg(any(feature = "docx", feature = "odt", feature = "ods", feature = "xlsx"))]
+#[cfg(any(
+    feature = "docx",
+    feature = "odt",
+    feature = "ods",
+    feature = "xlsx",
+    feature = "svg"
+))]
 pub(crate) fn parse_package_xml(input: &[u8]) -> Result<OmniValue, ConvertError> {
     let input = input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(input);
     let value = parse_omni_tree(input, true)?;
@@ -968,13 +958,12 @@ fn decode_package_entities(mut text: &str) -> Result<String, ConvertError> {
             "gt" => '>',
             numeric if numeric.starts_with('#') => {
                 let digits = &numeric[1..];
-                let code = match digits.strip_prefix('x') {
+                match digits.strip_prefix('x') {
                     Some(hex) => u32::from_str_radix(hex, 16),
                     None => digits.parse(),
                 }.ok().filter(|n| matches!(*n, 9 | 10 | 13 | 0x20..=0xd7ff | 0xe000..=0xfffd | 0x10000..=0x10ffff))
                     .and_then(char::from_u32)
-                    .ok_or_else(|| ConvertError::parse("invalid XML character reference"))?;
-                code
+                    .ok_or_else(|| ConvertError::parse("invalid XML character reference"))?
             }
             _ => return Err(ConvertError::parse("unsupported XML entity")),
         };
@@ -1005,7 +994,7 @@ fn xml_is_void_element(tag: &str) -> bool {
     )
 }
 
-use crate::core::omni::parser::parse_error_with_context;
+use crate::core::omni::errors::parse_error_with_context;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let text = core::str::from_utf8(input).map_err(|e| utf8_error(Format::Xml, input, e))?;
     crate::desktop::xml::parse_xml(input).map_err(|e| {

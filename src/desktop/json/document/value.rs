@@ -185,7 +185,9 @@ impl PartialEq<f64> for Value {
     }
 }
 
+#[cfg(feature = "yaml")]
 use crate::core::omni::value::OmniValue;
+#[cfg(feature = "yaml")]
 pub(crate) fn from_yaml_value(
     value: OmniValue,
 ) -> Result<crate::desktop::json::document::Value, String> {

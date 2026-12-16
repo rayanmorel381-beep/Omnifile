@@ -1,30 +1,20 @@
-//! YAML parser implementation, indentation checks, and scalar resolution flow.
-
-use super::error::{YamlError, YamlErrorKind};
 use super::lexer::{LineCursor, YamlLine};
 use super::scalar::parse_scalar;
 use super::value::YamlValue;
+use crate::core::omni::errors::{YamlError, YamlErrorKind};
 use std::collections::BTreeSet;
 
-/// Default maximum nesting depth accepted by the YAML parser.
 pub const DEFAULT_MAX_YAML_DEPTH: usize = 64;
 
-/// Resource limits used to bound YAML parsing on large or untrusted input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YamlLimits {
-    /// Maximum nesting depth allowed for mappings and sequences.
     pub max_depth: usize,
-    /// Maximum length allowed for a scalar value after trimming.
     pub max_scalar_len: usize,
-    /// Maximum number of items allowed in a single sequence.
     pub max_sequence_len: usize,
-    /// Maximum number of entries allowed in a single mapping.
     pub max_mapping_len: usize,
-    /// Maximum total node count accepted during the parse.
     pub max_node_count: usize,
 }
 
-/// Conservative default limits for YAML parsing and validation.
 pub const DEFAULT_YAML_LIMITS: YamlLimits = YamlLimits {
     max_depth: DEFAULT_MAX_YAML_DEPTH,
     max_scalar_len: 64 * 1024,
@@ -33,7 +23,6 @@ pub const DEFAULT_YAML_LIMITS: YamlLimits = YamlLimits {
     max_node_count: 128 * 1024,
 };
 
-/// Stateful YAML parser configured through [`YamlLimits`].
 pub struct YamlParser<'a> {
     cursor: LineCursor<'a>,
     limits: YamlLimits,
@@ -41,7 +30,6 @@ pub struct YamlParser<'a> {
 }
 
 impl<'a> YamlParser<'a> {
-    /// Creates a parser with [`DEFAULT_YAML_LIMITS`].
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self {
             cursor: LineCursor::new(bytes),
@@ -50,13 +38,11 @@ impl<'a> YamlParser<'a> {
         }
     }
 
-    /// Overrides only the maximum mapping / sequence nesting depth.
     pub const fn max_depth(mut self, max_depth: usize) -> Self {
         self.limits.max_depth = max_depth;
         self
     }
 
-    /// Replaces the full parser limit set.
     pub const fn limits(mut self, limits: YamlLimits) -> Self {
         self.limits = limits;
         self
@@ -70,27 +56,20 @@ impl<'a> YamlParser<'a> {
         self.max_depth(max_depth)
     }
 
-    /// Parses the input into a format-specific [`YamlValue`] representation.
     pub fn parse(mut self) -> Result<YamlValue<'a>, YamlError> {
         let first = self
             .cursor
             .peek()?
             .ok_or(YamlError::new(YamlErrorKind::Eof, self.cursor.position()))?;
-        self.parse_node(first.indent, 0)
-    }
-
-    /// Validates YAML structure without retaining the parsed representation.
-    pub fn validate(mut self) -> Result<(), YamlError> {
-        let first = self
-            .cursor
-            .peek()?
-            .ok_or(YamlError::new(YamlErrorKind::Eof, self.cursor.position()))?;
-        self.parse_node(first.indent, 0)?;
-        if self.cursor.peek()?.is_some() {
-            let line = self.cursor.peek()?.expect("peek checked is_some");
+        let value = self.parse_node(first.indent, 0)?;
+        if let Some(line) = self.cursor.peek()? {
             return Err(YamlError::new(YamlErrorKind::UnexpectedToken, line.offset));
         }
-        Ok(())
+        Ok(value)
+    }
+
+    pub fn validate(self) -> Result<(), YamlError> {
+        self.parse().map(|_| ())
     }
 
     fn parse_node(&mut self, base_indent: usize, depth: usize) -> Result<YamlValue<'a>, YamlError> {
@@ -397,7 +376,6 @@ fn is_escaped(bytes: &[u8], idx: usize) -> bool {
     slash_count % 2 == 1
 }
 
-/// Parses YAML input using [`DEFAULT_YAML_LIMITS`].
 pub fn parse_yaml(bytes: &[u8]) -> Result<YamlValue<'_>, YamlError> {
     YamlParser::new(bytes).parse()
 }
@@ -416,18 +394,15 @@ pub fn parse_yaml_with_max_depth(
     YamlParser::new(bytes).with_max_depth(max_depth).parse()
 }
 
-/// Performs fast YAML validation without keeping the parsed representation.
 pub fn validate_yaml(bytes: &[u8]) -> Result<(), YamlError> {
     YamlParser::new(bytes).validate()
 }
 
-/// Reads and validates a YAML file from disk.
 pub fn validate_yaml_file(path: &std::path::Path) -> Result<(), YamlError> {
     let bytes = std::fs::read(path).map_err(|_| YamlError::new(YamlErrorKind::IoError, 0))?;
     validate_yaml(&bytes)
 }
 
-/// Performs stricter YAML validation, including duplicate-key and indentation checks.
 pub fn strict_validate_yaml(bytes: &[u8]) -> Result<(), YamlError> {
     YamlParser::new(bytes).validate()?;
     let text = core::str::from_utf8(bytes)
@@ -496,8 +471,8 @@ fn ensure_unique_mapping_keys(text: &str) -> Result<(), YamlError> {
 }
 
 use crate::core::omni::errors::ConvertError;
+use crate::core::omni::errors::utf8_error;
 use crate::core::omni::parser::Format;
-use crate::core::omni::parser::utf8_error;
 use crate::core::omni::value::OmniValue;
 
 pub(crate) fn parse_yaml_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
@@ -514,7 +489,13 @@ pub(crate) fn parse_yaml_omni(input: &[u8]) -> Result<OmniValue, ConvertError> {
     }
     let mut pos = 0usize;
     let base_indent = lines[0].0;
-    parse_yaml_node(&lines, &mut pos, base_indent)
+    let value = parse_yaml_node(&lines, &mut pos, base_indent)?;
+    if pos != lines.len() {
+        return Err(ConvertError::parse(
+            "unexpected content after YAML document",
+        ));
+    }
+    Ok(value)
 }
 
 pub(crate) fn validate_yaml_omni(input: &[u8]) -> Result<(), ConvertError> {
@@ -538,7 +519,7 @@ fn collect_yaml_lines(input: &[u8]) -> Result<Vec<(usize, &str)>, ConvertError> 
         let content = crate::desktop::yaml::parser::strip_inline_comment(content);
         if let Some(tail) = content.strip_prefix("- ") {
             let item = tail.trim_start();
-            if find_yaml_colon(item).is_some() {
+            if split_mapping_entry(item).is_some() {
                 lines.push((indent, "-"));
                 lines.push((indent + content.len() - item.len(), item));
                 continue;
@@ -560,7 +541,7 @@ fn parse_yaml_node(
     let content = lines[*pos].1;
     if content.starts_with("- ") || content == "-" {
         parse_yaml_sequence(lines, pos, base_indent)
-    } else if find_yaml_colon(content).is_some() {
+    } else if split_mapping_entry(content).is_some() {
         parse_yaml_mapping(lines, pos, base_indent)
     } else {
         let value = yaml_scalar_to_omni(content.trim());
@@ -586,12 +567,11 @@ fn parse_yaml_mapping(
         if content.starts_with("- ") || content == "-" {
             break;
         }
-        match find_yaml_colon(content) {
+        match split_mapping_entry(content) {
             None => break,
-            Some(colon_idx) => {
-                let raw_key = content[..colon_idx].trim();
+            Some((raw_key, value_str)) => {
                 let key = yaml_quoted(raw_key).unwrap_or_else(|| raw_key.to_owned());
-                let value_str = content[colon_idx + 1..].trim();
+                let value_str = value_str.trim();
                 *pos += 1;
                 let value = if value_str.is_empty() {
                     if *pos < lines.len() && lines[*pos].0 > base_indent {
@@ -644,33 +624,6 @@ fn parse_yaml_sequence(
     Ok(OmniValue::Array(items))
 }
 
-fn find_yaml_colon(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut idx = 0usize;
-    while idx < bytes.len() {
-        match bytes[idx] {
-            b'\'' if !in_double => {
-                in_single = !in_single;
-                idx += 1;
-            }
-            b'"' if !in_single => {
-                in_double = !in_double;
-                idx += 1;
-            }
-            b':' if !in_single && !in_double => {
-                if idx + 1 >= bytes.len() || matches!(bytes[idx + 1], b' ' | b'\t') {
-                    return Some(idx);
-                }
-                idx += 1;
-            }
-            _ => idx += 1,
-        }
-    }
-    None
-}
-
 fn yaml_scalar_to_omni(text: &str) -> OmniValue {
     let trimmed = text.trim();
     if trimmed == "[]" {
@@ -716,7 +669,7 @@ fn yaml_quoted(text: &str) -> Option<String> {
     }
 }
 
-use crate::core::omni::parser::parse_error_with_context;
+use crate::core::omni::errors::parse_error_with_context;
 pub(crate) fn describe_omni(input: &[u8]) -> Result<Vec<String>, ConvertError> {
     let val = crate::desktop::yaml::parse_yaml(input).map_err(|e| {
         parse_error_with_context(Format::Yaml, input, e.offset, format!("{:?}", e.kind))

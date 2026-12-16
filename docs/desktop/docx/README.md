@@ -20,3 +20,12 @@ and merged-cell layout do not round-trip. No relationships are fetched or execut
 
 [ECMA-376](https://ecma-international.org/publications-and-standards/standards/ecma-376/)
 defines the packaging and markup used by this codec.
+
+## Implementation modules
+
+- [Parser](parser.md)
+- [Reader](reader.md)
+- [Data model](value.md)
+- [Writer](writer.md)
+
+[Related tests](../../../src/desktop/docx/tests.rs).

@@ -70,7 +70,6 @@ pub(crate) fn write_omni(value: &Value) -> Result<Vec<u8>, ConvertError> {
                 "MPEG Layer III frame size mismatch",
             ));
         }
-        // Hex fields are authoritative; the descriptive fields can be omitted.
         append(&mut output, &header_raw)?;
         append(&mut output, &payload)?;
     }

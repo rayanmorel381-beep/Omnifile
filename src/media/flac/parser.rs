@@ -5,7 +5,6 @@ pub(super) fn bad(reason: &str) -> ConvertError {
     ConvertError::parse(format!("FLAC: {reason}"))
 }
 
-/// Inspects the metadata of a native FLAC stream. It does not decode or validate frames.
 pub fn inspect_flac(input: &[u8]) -> Result<FlacStreamInfo, ConvertError> {
     metadata(input).map(|(info, _)| info)
 }
