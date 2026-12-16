@@ -1,4 +1,5 @@
 /target/
+/Cargo.lock
 
 # Editor and OS noise
 .vscode/
